@@ -165,9 +165,13 @@ new game (not with the samples). Tests: `RealLeaguesDatasetTests`, and the slow 
   nationality is the first listed one, the second a further citizenship. RealGM's G, F, GF and FC positions are split
   by height (with a secondary position). Left out: players without nationality or any age, and people over 40
   without a season since 2024-25 (staff listed at a club).
-* **Faces.** `faceUrl` is the export's *Photo URL* (RealGM profile photo): 1,419 of 2,598 players, including the 143
-  curated Serie A players matched to a RealGM profile. The others, and any photo that cannot be loaded, show the
-  placeholder (docs/PLAYER_MODEL.md "Face image").
+* **Faces.** RealGM does not serve its photos to other applications (HTTP 403), so the images are shipped with the
+  dataset: `data/real-leagues/player_faces/<Name>_<RealGM id>.jpg|png`, unpacked by `--faces <folder>` from the
+  author's photo exports (`realgm_foto_part*.json`: `{"ok": {file: base64}, "err": {file: reason}}`; only JPEG and PNG
+  data is kept). A player whose image is in the folder gets `faceUrl` = `real-leagues/player_faces/<file>` (relative to
+  the game's data folder), curated Serie A players through their matched RealGM profile; the others show the
+  placeholder (docs/PLAYER_MODEL.md "Face image"). The export's *Photo URL* column is kept in the compact profiles but
+  not used. All eight parts: 1,421 of the 1,438 RealGM photos (17 failed downloads: 15 refused, 2 missing), 1,402 dataset players (141 of them curated Serie A).
 * **Ratings.** As *Stat-based ratings* (§1.1), over the whole population: the composite score is scaled so the Serie A
   players with curated ratings keep their mean and spread, so these leagues share the curated scale. Small
   samples are blended toward the mean of the player's division (free agents: the 25th percentile). Strength, speed and

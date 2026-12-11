@@ -79,7 +79,7 @@ Both folders are copied next to the executable (`data\…`) and the import file 
 | | `closeShot`, `midRange`, `threePoint`, `freeThrow`, `layup`, `dunk`, `postMoves`, `passing`, `courtVision`, `ballHandling`, `decisionMaking`, `perimeterDefense`, `interiorDefense`, `steal`, `block`, `defensivePositioning`, `offensiveRebound`, `defensiveRebound`, `speed`, `strength`, `vertical`, `agility`, `stamina`, `concentration`, `leadership`, `consistency`, `workRate` | `PlayerAttributes` | 1–100 each (definitions: `docs/PLAYER_MODEL.md`). Missing ones are estimated and the attributes marked `Estimated` (docs/PLAYER_DATABASE.md §3) |
 | | `dataStatus`, `attributesStatus` | `ProfileStatus`, `AttributesStatus` | `Unverified` (default), `Verified`, `Estimated`, `Generated`; `attributesStatus` defaults to `Generated` for a generated profile, else `Unverified`. `Verified` needs `source` |
 | | `source` | `Source` | ≤ 200; where the information comes from |
-| | `faceUrl` | `FaceUrl` | ≤ 500; absolute `http`, `https` or `file` URL of the face image; default none. Not downloaded on import: a URL that cannot be loaded shows a placeholder |
+| | `faceUrl` | `FaceUrl` | ≤ 500; absolute `http`, `https` or `file` URL of the face image, or a path inside the game's `data` folder (`real-leagues/player_faces/x.jpg`); default none. Not downloaded on import: a URL that cannot be loaded shows a placeholder |
 | | `wingspanCm` | `WingspanCm` | Height ± 30; default the height |
 | | `secondaryPositions` | `SecondaryPositions` | Codes or names separated by `\|`, `;`, `,` or spaces (`SG\|SF`; in CSV avoid `,` unless quoted); must not include `position`; default none |
 | | `experience`, `reputation`, `potential` | | 1–100; defaults 1, 1, 50 |

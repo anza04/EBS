@@ -98,8 +98,9 @@ public sealed class Player : Entity<PlayerId>
     public string? Source { get; private set; }
 
     /// <summary>
-    /// Where the player's face image is found: an absolute <c>http</c>, <c>https</c> or <c>file</c> URL; <c>null</c> when
-    /// there is none. The image is only loaded by the screens, which show a placeholder when it is missing or cannot be read.
+    /// Where the player's face image is found: an absolute <c>http</c>, <c>https</c> or <c>file</c> URL, or a path relative
+    /// to the game's <c>data</c> folder such as <c>real-leagues/player_faces/Name_123.jpg</c>; <c>null</c> when there is
+    /// none. The image is only loaded by the screens, which show a placeholder when it is missing or cannot be read.
     /// </summary>
     public string? FaceUrl { get; private set; }
 
@@ -216,13 +217,21 @@ public sealed class Player : Entity<PlayerId>
             throw new DomainValidationException($"Face URL must be at most {FaceUrlMaxLength} characters.");
         }
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "file"))
+        var valid = Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            ? uri.Scheme is "http" or "https" or "file"
+            : IsDataPath(url);
+        if (!valid)
         {
-            throw new DomainValidationException($"Face URL must be an absolute http, https or file address; got '{url}'.");
+            throw new DomainValidationException($"Face URL must be an absolute http, https or file address, or a path inside the data folder; got '{url}'.");
         }
 
         FaceUrl = url;
     }
+
+    /// <summary>A relative path that stays inside the data folder: forward slashes, no rooted path, no <c>..</c> segment.</summary>
+    private static bool IsDataPath(string path) =>
+        !path.StartsWith('/') && !path.Contains('\\', StringComparison.Ordinal) && !path.Contains(':', StringComparison.Ordinal)
+        && path.Split('/').All(segment => segment.Length > 0 && segment is not ("." or ".."));
 
     /// <summary>Whether any of the player's nationalities satisfies <paramref name="predicate"/> (e.g. EU/EEA membership).</summary>
     public bool HasNationality(Func<CountryId, bool> predicate)

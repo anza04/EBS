@@ -13,7 +13,8 @@ public sealed class PlayerModelTests
     [InlineData("https://example.org/faces/1.png")]
     [InlineData("http://example.org/1.jpg")]
     [InlineData("file:///C:/faces/1.png")]
-    public void Face_url_accepts_absolute_http_https_and_file_addresses(string url)
+    [InlineData("real-leagues/player_faces/Aaron-Estrada_149923.jpg")]
+    public void Face_url_accepts_absolute_http_https_and_file_addresses_and_data_paths(string url)
     {
         var player = NewPlayer();
 
@@ -23,10 +24,13 @@ public sealed class PlayerModelTests
     }
 
     [Theory]
-    [InlineData("faces/1.png")]
+    [InlineData("../faces/1.png")]
+    [InlineData("real-leagues/../../1.png")]
+    [InlineData("/faces/1.png")]
+    [InlineData("real-leagues\\1.png")]
     [InlineData("ftp://example.org/1.png")]
     [InlineData("javascript:alert(1)")]
-    public void Face_url_rejects_relative_and_other_schemes(string url) =>
+    public void Face_url_rejects_paths_leaving_the_data_folder_and_other_schemes(string url) =>
         Assert.Throws<DomainValidationException>(() => NewPlayer().UpdateFace(url));
 
     [Fact]

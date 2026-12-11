@@ -24,11 +24,14 @@ Code: `src/Ebm.Domain/Players` (model) and `src/Ebm.Domain/Players/Ratings` (for
 | Fitness | 0–100 | 100 | Match fitness; 100 = fully fresh |
 | Morale | 1–100 | 50 | 50 = neutral |
 | Injury status | Healthy, DayToDay, Injured | Healthy | Healthy: no return date. Injured: expected return date required. DayToDay: date optional. Detailed injuries are Step 22 |
-| Face image | absolute `http`, `https` or `file` URL, ≤ 500 characters | none | `FaceUrl`; see "Face image" below |
+| Face image | absolute `http`, `https` or `file` URL, or a path inside the game's `data` folder, ≤ 500 characters | none | `FaceUrl`; see "Face image" below |
 
 ### Face image
 
-A player's face is a URL (`Player.FaceUrl`, import field `faceUrl`), never an image stored in the database. The game
+A player's face is a URL (`Player.FaceUrl`, import field `faceUrl`), never an image stored in the database. Besides
+absolute `http`, `https` and `file` URLs it may be a relative path with forward slashes, read from the game's `data`
+folder (`real-leagues/player_faces/Name_123.jpg`); paths that would leave that folder (`..`, rooted, backslashes,
+drive letters) are rejected. The game
 does not check that the address works: screens load it when they show the player (asynchronously, through the
 Windows HTTP cache) — the player profile, the editor, the squad and tactics grids and the match box scores — and show a placeholder with the player's initials when there is no URL, the address cannot be
 reached or the file is not an image. Clearing the URL (blank) removes the face.

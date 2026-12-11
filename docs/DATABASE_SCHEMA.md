@@ -168,7 +168,7 @@ so `WinTitle` (the enum's CLR default) is always written instead of being replac
 | InjuryStatus | text(16) | `Healthy` (default), `DayToDay`, `Injured` |
 | InjuryReturnDate | date? | Required when `Injured`, null when `Healthy` (domain). Follows the active injury's estimate (docs/INJURIES.md) |
 | RetiredOn | date? | First day after the player retired; null while active (Step 21, `docs/DEVELOPMENT.md` §5) |
-| FaceUrl | text(500)? | Face image: absolute `http`, `https` or `file` URL; null when none (screens show a placeholder) |
+| FaceUrl | text(500)? | Face image: absolute `http`, `https` or `file` URL, or a path inside the game's `data` folder; null when none (screens show a placeholder) |
 
 Step 05 columns are checked by the domain only: adding check constraints to an existing table would force a rebuild
 (decision 21).

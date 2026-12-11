@@ -174,7 +174,7 @@ public sealed class ImportTests : IAsyncLifetime
         var players = await WriteAsync("players.csv", PlayerHeader.TrimEnd('\n') + ",faceUrl\n" +
             $",With,Face,2000-01-01,ITA,205,100,PF{R()},https://example.org/faces/with-face.png\n" +
             $",No,Face,2001-01-01,ITA,205,100,PF{R()},\n" +
-            $",Bad,Face,2002-01-01,ITA,205,100,PF{R()},faces/bad.png\n");
+            $",Bad,Face,2002-01-01,ITA,205,100,PF{R()},../faces/bad.png\n");
 
         var report = await Importer.ImportAsync([countries, players], new ImportOptions());
 

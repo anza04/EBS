@@ -5,9 +5,11 @@ build/real-rosters; players at clubs outside these divisions are free agents. Ra
 docs/PLAYER_DATABASE.md §7. Deterministic (UUID v5 IDs, seeded numbers). Formats and helpers: build/dataset_common.py;
 names, cities and founding years of the curated clubs: build/real-leagues-clubs.json.
 
-Run: python build/generate-real-leagues-dataset.py [--source <raw RealGM export .csv>]
-(--source first refreshes the compact statistics files.)
+Run: python build/generate-real-leagues-dataset.py [--source <raw RealGM export .csv>] [--faces <folder>]
+(--source first refreshes the compact statistics files; --faces unpacks the realgm_foto_part*.json photo exports of the
+folder into data/real-leagues/player_faces. Players with an image there get it as faceUrl.)
 """
+import base64
 import json
 import random
 import sys
@@ -23,6 +25,8 @@ import dataset_common as eu
 HERE = Path(__file__).resolve().parent
 
 SLUG = "real-leagues"
+FACES = {}  # filled by main()
+FACES_FOLDER = "player_faces"  # data/real-leagues/player_faces: one image per RealGM player, named <Name>_<RealGM id>.<ext>
 SEASON_START = eu.SEASON_START
 MIN_SQUAD = 12
 FREE_AGENTS = "free agents"
@@ -171,6 +175,41 @@ def position(code, height):
     return min(eu.PROFILES, key=lambda p: abs(eu.PROFILES[p][0] - height)), ""
 
 
+def face_key(url):
+    """'https://basketball.realgm.com/player/Aaron-Estrada/Summary/149923' -> 'Aaron-Estrada_149923'."""
+    parts = url.rstrip("/").split("/")
+    return f"{parts[-3]}_{parts[-1]}"
+
+
+def unpack_faces(source, target):
+    """Writes the images of the RealGM photo exports (realgm_foto_part*.json: {"ok": {file: base64}, "err": {file: why}})
+    to the faces folder. Only JPEG and PNG data is kept; returns (written, failed in the export, rejected)."""
+    target.mkdir(parents=True, exist_ok=True)
+    written, failed, rejected = 0, 0, []
+    for part in sorted(Path(source).glob("realgm_foto_part*.json")):
+        export = json.loads(part.read_text(encoding="utf-8"))
+        failed += len(export.get("err", {}))
+        for name, data in export.get("ok", {}).items():
+            image = base64.b64decode(data)
+            ext = ".png" if image.startswith(b"\x89PNG\r\n\x1a\n") else ".jpg" if image.startswith(b"\xff\xd8\xff") else None
+            stem = Path(name).stem
+            if ext is None or not stem or "/" in stem or "\\" in stem or ".." in stem:
+                rejected.append(name)
+                continue
+            for old in target.glob(f"{stem}.*"):
+                old.unlink()
+            (target / f"{stem}{ext}").write_bytes(image)
+            written += 1
+    return written, failed, rejected
+
+
+def local_faces(folder):
+    """RealGM face key -> faceUrl (path relative to the game's data folder) of every image in the faces folder."""
+    if not folder.is_dir():
+        return {}
+    return {f.stem: f"{SLUG}/{FACES_FOLDER}/{f.name}" for f in sorted(folder.iterdir()) if f.suffix in (".jpg", ".png")}
+
+
 def profile(raw, season_age):
     """A player record from a RealGM profile, or None when nationality or age is unknown. season_age: (season start
     year, age) of the latest season with an age, for profiles without birth date or age."""
@@ -203,7 +242,7 @@ def profile(raw, season_age):
     return {"url": raw["RealGM URL"], "team": raw["Current Team"], "firstName": first, "lastName": last, "dateOfBirth": birth,
             "nationality": codes[0], "secondNationality": next((c for c in codes[1:] if c != codes[0]), ""),
             "heightCm": max(150, min(250, height)), "weightKg": max(50, min(200, weight)), "position": pos, "secondaryPositions": second,
-            "dataStatus": "Estimated" if estimated else "Verified", "source": source, "faceUrl": raw.get("Photo URL", "")}
+            "dataStatus": "Estimated" if estimated else "Verified", "source": source, "faceUrl": FACES.get(face_key(raw["RealGM URL"]), "")}
 
 
 def tenure(seasons, team):
@@ -247,6 +286,11 @@ def player_row(p, rating):
 def main():
     if "--source" in sys.argv:
         realgm_ratings.compact(sys.argv[sys.argv.index("--source") + 1])
+    faces_folder = HERE.parent / "data" / SLUG / FACES_FOLDER
+    if "--faces" in sys.argv:
+        written, failed, rejected = unpack_faces(sys.argv[sys.argv.index("--faces") + 1], faces_folder)
+        print(f"faces: {written} images written, {failed} failed in the export, rejected (not JPEG/PNG): {rejected}")
+    FACES.update(local_faces(faces_folder))
     rnd = random.Random(26)
     known = curated_clubs()
     season = {"id": eu.uid("season", "2026-27"), "name": "2026-27", "startDate": SEASON_START.isoformat(), "endDate": eu.SEASON_END.isoformat()}

@@ -13,8 +13,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Player form (docs/MATCH_ENGINE.md §11): players play above or below their ratings by season (with occasional
   breakout seasons), by hot and cold streaks of a few weeks and by game (big nights and off nights); inconsistent and
   young players swing more. Shown on the player profile.
-- Real leagues dataset: face image URLs from the RealGM export's *Photo URL* (1,419 of 2,598 players); the
-  generator compacts the column into `build/player-stats/europe-profiles.csv`.
+- Real leagues dataset: player faces shipped as images in `data/real-leagues/player_faces` (RealGM refuses
+  hotlinked photos), unpacked by the generator's `--faces` option from the photo exports; `faceUrl` may now be a path
+  inside the game's data folder. All eight export parts: 1,402 players with a face.
 - Player faces also on the squad, tactics (player roles) and match box-score grids (live and stored reports).
 
 ## [1.0.1] — 2026-11-23

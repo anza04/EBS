@@ -7,7 +7,8 @@ using System.Windows.Media.Imaging;
 namespace Ebm.Desktop.Controls;
 
 /// <summary>
-/// A player's face (docs/PLAYER_MODEL.md "Face image"): the image at <see cref="Url"/>, cropped to a rounded square.
+/// A player's face (docs/PLAYER_MODEL.md "Face image"): the image at <see cref="Url"/> (a URL, or a path in the game's
+/// data folder), cropped to a rounded square.
 /// While the image loads, and whenever the URL is missing, unreachable or not an image, a placeholder shows the
 /// player's initials (or a person glyph). Remote images load asynchronously; results, failures included, are kept for
 /// the session so lists do not download or retry the same address again.
@@ -51,7 +52,7 @@ public sealed class PlayerFace : Border
         Update();
     }
 
-    /// <summary>Absolute http, https or file URL of the image; <c>null</c> or blank shows the placeholder.</summary>
+    /// <summary>Absolute http, https or file URL, or a path relative to <see cref="DataFolder"/>; <c>null</c> or blank shows the placeholder.</summary>
     public string? Url
     {
         get => (string?)GetValue(UrlProperty);
@@ -68,7 +69,7 @@ public sealed class PlayerFace : Border
     private void Update()
     {
         var url = Url?.Trim();
-        if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "file"))
+        if (url is null || Resolve(url) is not { } uri)
         {
             Show(null);
             return;
@@ -129,6 +130,27 @@ public sealed class PlayerFace : Border
         {
             Show(image);
         }
+    }
+
+    /// <summary>The game's data folder: faces given as relative paths are read from here.</summary>
+    public static string DataFolder { get; set; } = Path.Combine(AppContext.BaseDirectory, "data");
+
+    /// <summary>The address to load: an absolute http, https or file URL, or a path relative to <see cref="DataFolder"/>.</summary>
+    public static Uri? Resolve(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return null;
+        }
+
+        if (Uri.TryCreate(url, UriKind.Absolute, out var absolute))
+        {
+            return absolute.Scheme is "http" or "https" or "file" ? absolute : null;
+        }
+
+        var root = Path.GetFullPath(DataFolder) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(Path.Combine(root, url.Replace('/', Path.DirectorySeparatorChar)));
+        return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? new Uri(full, UriKind.Absolute) : null;
     }
 
     private void Show(BitmapSource? image)
