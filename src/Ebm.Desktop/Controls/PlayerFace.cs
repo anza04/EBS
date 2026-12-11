@@ -8,7 +8,8 @@ namespace Ebm.Desktop.Controls;
 
 /// <summary>
 /// A player's face (docs/PLAYER_MODEL.md "Face image"): the image at <see cref="Url"/> (a URL, or a path in the game's
-/// data folder), cropped to a rounded square.
+/// data folder), scaled to fit the frame whole, never cropped, on the placeholder colour. Faces are 3:4 portraits, so
+/// frames of that shape (e.g. 72 × 96) show them without bars.
 /// While the image loads, and whenever the URL is missing, unreachable or not an image, a placeholder shows the
 /// player's initials (or a person glyph). Remote images load asynchronously; results, failures included, are kept for
 /// the session so lists do not download or retry the same address again.
@@ -42,13 +43,22 @@ public sealed class PlayerFace : Border
         Foreground = PlaceholderText,
     };
 
+    private readonly Image _photo = new() { Stretch = Stretch.Uniform };
+
     public PlayerFace()
     {
-        Width = Height = 96;
-        CornerRadius = new CornerRadius(8);
-        ClipToBounds = true;
-        Child = _placeholder;
-        SizeChanged += (_, _) => _placeholder.FontSize = Math.Max(10, ActualHeight * 0.36);
+        Width = 72;
+        Height = 96;
+        CornerRadius = new CornerRadius(6);
+        Background = PlaceholderBrush;
+        var content = new Grid();
+        content.Children.Add(_photo);
+        content.Children.Add(_placeholder);
+        Child = content;
+        SizeChanged += (_, _) => _placeholder.FontSize = Math.Max(8, Math.Min(ActualWidth, ActualHeight) * 0.42);
+
+        // Rounded corners for the photo too (a Border does not clip its child).
+        content.SizeChanged += (_, e) => content.Clip = new RectangleGeometry(new Rect(e.NewSize), CornerRadius.TopLeft, CornerRadius.TopLeft);
         Update();
     }
 
@@ -155,9 +165,7 @@ public sealed class PlayerFace : Border
 
     private void Show(BitmapSource? image)
     {
-        Background = image is null
-            ? PlaceholderBrush
-            : new ImageBrush(image) { Stretch = Stretch.UniformToFill, AlignmentY = AlignmentY.Top };
+        _photo.Source = image;
         if (string.IsNullOrWhiteSpace(Initials))
         {
             _placeholder.FontFamily = IconFont;
