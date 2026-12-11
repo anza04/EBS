@@ -24,6 +24,14 @@ Code: `src/Ebm.Domain/Players` (model) and `src/Ebm.Domain/Players/Ratings` (for
 | Fitness | 0–100 | 100 | Match fitness; 100 = fully fresh |
 | Morale | 1–100 | 50 | 50 = neutral |
 | Injury status | Healthy, DayToDay, Injured | Healthy | Healthy: no return date. Injured: expected return date required. DayToDay: date optional. Detailed injuries are Step 22 |
+| Face image | absolute `http`, `https` or `file` URL, ≤ 500 characters | none | `FaceUrl`; see "Face image" below |
+
+### Face image
+
+A player's face is a URL (`Player.FaceUrl`, import field `faceUrl`), never an image stored in the database. The game
+does not check that the address works: screens load it when they show the player (asynchronously, through the
+Windows HTTP cache) and show a placeholder with the player's initials when there is no URL, the address cannot be
+reached or the file is not an image. Clearing the URL (blank) removes the face.
 
 ## 2. Attributes
 
@@ -151,7 +159,7 @@ Example (all attributes 60, 200 cm, wingspan 200 cm, SF): ratings PG 59, SG 60, 
 ## 5. Screens and services
 
 * **Editor → Players**: every value above, attributes grouped by category, tendencies with *Suggest from attributes*.
-* **Player profile** (`IPlayerProfileService.GetProfileAsync`): details, current club and contract, condition,
+* **Player profile** (`IPlayerProfileService.GetProfileAsync`): face (or placeholder), details, current club and contract, condition,
   overall/potential/best position, category ratings, position table, attributes and tendencies.
 * **Compare players** (`CompareAsync`): two or more players side by side; *Better* names the single best value
   (none on ties, and none for age, size and tendencies, where higher is not better).

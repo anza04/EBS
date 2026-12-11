@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Ebm.Desktop.ViewModels.Players;
 using Ebm.Domain.Common;
 using Ebm.Domain.Countries;
 using Ebm.Domain.Players;
@@ -12,9 +13,11 @@ namespace Ebm.Desktop.ViewModels.Editor;
 public sealed partial class PlayersPageViewModel : EditorPageViewModel<Player>
 {
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FaceInitials))]
     private string _firstName = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FaceInitials))]
     private string _lastName = string.Empty;
 
     [ObservableProperty]
@@ -34,6 +37,14 @@ public sealed partial class PlayersPageViewModel : EditorPageViewModel<Player>
 
     [ObservableProperty]
     private string _source = string.Empty;
+
+    /// <summary>Face image URL (docs/PLAYER_MODEL.md "Face image"); blank for none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FaceInitials))]
+    private string _faceUrl = string.Empty;
+
+    /// <summary>Shown by the face preview when the URL is blank or cannot be loaded.</summary>
+    public string FaceInitials => PlayerFaceText.Initials(FirstName, LastName);
 
     [ObservableProperty]
     private string _heightCm = string.Empty;
@@ -108,6 +119,7 @@ public sealed partial class PlayersPageViewModel : EditorPageViewModel<Player>
         ProfileStatus = item.ProfileStatus;
         AttributesStatus = item.AttributesStatus;
         Source = item.Source ?? string.Empty;
+        FaceUrl = item.FaceUrl ?? string.Empty;
         HeightCm = Text(item.HeightCm);
         WeightKg = Text(item.WeightKg);
         WingspanCm = Text(item.WingspanCm);
@@ -130,7 +142,7 @@ public sealed partial class PlayersPageViewModel : EditorPageViewModel<Player>
 
     protected override void ClearForm()
     {
-        FirstName = LastName = HeightCm = WeightKg = WingspanCm = Source = string.Empty;
+        FirstName = LastName = HeightCm = WeightKg = WingspanCm = Source = FaceUrl = string.Empty;
         DateOfBirth = null;
         NationalityId = SecondNationalityId = null;
         ProfileStatus = AttributesStatus = DataStatus.Unverified;
@@ -177,7 +189,8 @@ public sealed partial class PlayersPageViewModel : EditorPageViewModel<Player>
             SecondNationalityId,
             ProfileStatus,
             AttributesStatus,
-            Source);
+            Source,
+            FaceUrl);
         return (await Editor.SavePlayerAsync(draft)).Value;
     }
 

@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Player face images (docs/PLAYER_MODEL.md "Face image"): `Player.FaceUrl` (absolute http, https or file URL,
+  ≤ 500 characters; migration `PlayerFaces`), import/export field `faceUrl`, editable in Editor → Players with a
+  preview. The player profile shows the face; a missing URL, an unreachable address or a file that is not an image
+  shows a placeholder with the player's initials (`Controls/PlayerFace`, images cached for the session).
+
 ## [1.0.1] — 2026-11-23
 
 ### Fixed

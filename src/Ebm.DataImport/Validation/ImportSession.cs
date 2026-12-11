@@ -140,6 +140,7 @@ internal sealed class ImportSession
                 target.UpdateDetails(p.FirstName, p.LastName, p.DateOfBirth, p.NationalityId, p.HeightCm, p.WeightKg, p.Position);
                 target.UpdateSecondNationality(p.SecondNationalityId);
                 target.UpdateDataQuality(p.ProfileStatus, p.AttributesStatus, p.Source);
+                target.UpdateFace(p.FaceUrl);
                 target.UpdateAttributes(p.Attributes);
                 target.UpdateProfile(p.WingspanCm, p.SecondaryPositions, p.Experience, p.Reputation, p.Potential);
                 target.UpdateCondition(p.Fitness, p.Morale, p.InjuryStatus, p.InjuryReturnDate);
@@ -293,6 +294,7 @@ internal sealed class ImportSession
         var player = new Player(id, firstName, lastName, dateOfBirth, nationality, heightCm, weightKg, position, AttributeEstimator.Complete(known, position, reputation));
         player.UpdateSecondNationality(second);
         player.UpdateDataQuality(profileStatus, attributesStatus, source);
+        player.UpdateFace(f.Optional("faceUrl"));
         player.UpdateProfile(wingspanCm, secondary, experience, reputation, potential);
         player.UpdateCondition(fitness, morale, injury, injuryReturnDate);
         player.UpdateTendencies(new PlayerTendencies(tendencies.ToDictionary(t => t.Key, t => t.Value ?? PlayerTendencies.Suggest(player.Attributes, t.Key))));

@@ -42,6 +42,7 @@ internal sealed class PlayerConfiguration : IEntityTypeConfiguration<Player>
         builder.Property(x => x.ProfileStatus).HasConversion<string>().HasMaxLength(16).HasDefaultValue(DataStatus.Unverified);
         builder.Property(x => x.AttributesStatus).HasConversion<string>().HasMaxLength(16).HasDefaultValue(DataStatus.Unverified);
         builder.Property(x => x.Source).HasMaxLength(DataQuality.SourceMaxLength);
+        builder.Property(x => x.FaceUrl).HasMaxLength(Player.FaceUrlMaxLength);
         builder.HasIndex(x => new { x.LastName, x.FirstName });
 
         // Attributes and tendencies live in their own tables (1:1, keyed by PlayerId) and always load with the player.

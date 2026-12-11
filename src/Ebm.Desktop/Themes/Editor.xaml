@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:ed="clr-namespace:Ebm.Desktop.ViewModels.Editor">
+                    xmlns:ed="clr-namespace:Ebm.Desktop.ViewModels.Editor"
+                    xmlns:ctl="clr-namespace:Ebm.Desktop.Controls">
   <!-- Database editor: form styles and one data template per editor page. Uses the tokens from Shell.xaml. -->
 
   <Style x:Key="Form.Label" TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
@@ -98,6 +99,11 @@
             </UniformGrid>
             <TextBlock Text="Source (required when verified)" Style="{StaticResource Form.Label}" />
             <TextBox Text="{Binding Source, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Text="Face image URL (http, https or file; blank for none)" Style="{StaticResource Form.Label}" />
+            <DockPanel>
+              <ctl:PlayerFace DockPanel.Dock="Left" Url="{Binding FaceUrl}" Initials="{Binding FaceInitials}" Width="48" Height="48" Margin="0,0,8,0" />
+              <TextBox Text="{Binding FaceUrl, UpdateSourceTrigger=LostFocus}" VerticalAlignment="Center" />
+            </DockPanel>
             <UniformGrid Columns="3">
               <StackPanel Margin="0,0,8,0">
                 <TextBlock Text="Height (cm)" Style="{StaticResource Form.Label}" />

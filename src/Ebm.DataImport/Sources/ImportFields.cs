@@ -30,7 +30,7 @@ internal static class ImportFields
             "players",
             ["firstName", "lastName", "dateOfBirth", "nationality", "heightCm", "weightKg", "position"],
             ["id", "secondNationality", "wingspanCm", "secondaryPositions", "experience", "reputation", "potential", "fitness", "morale", "injuryStatus",
-             "injuryReturnDate", "dataStatus", "attributesStatus", "source",
+             "injuryReturnDate", "dataStatus", "attributesStatus", "source", "faceUrl",
              .. PlayerCatalog.Attributes.Select(PlayerCatalog.FieldName), .. PlayerCatalog.Tendencies.Select(PlayerCatalog.FieldName)]),
         new(
             ImportRecordKind.Contract,

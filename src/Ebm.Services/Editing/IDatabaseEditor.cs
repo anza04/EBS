@@ -64,7 +64,8 @@ public sealed record PlayerDraft(
     CountryId? SecondNationalityId = null,
     DataStatus ProfileStatus = DataStatus.Unverified,
     DataStatus AttributesStatus = DataStatus.Unverified,
-    string? Source = null);
+    string? Source = null,
+    string? FaceUrl = null);
 
 /// <summary>Values of a club to create (<paramref name="Id"/> is <c>null</c>) or update. Balance and budget are in whole euros.</summary>
 public sealed record ClubDraft(

@@ -14,7 +14,7 @@ namespace Ebm.Tests.Integration.Persistence;
 
 public sealed class DatabaseInitializerTests
 {
-    private const string LatestMigration = "_LongTermHistory";
+    private const string LatestMigration = "_PlayerFaces";
 
     private static readonly string[] ExpectedTables =
     [

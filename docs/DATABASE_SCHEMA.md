@@ -27,6 +27,7 @@ Schema version: **`20261120145953_StaffManagement`** (Step 28).
 | `20261120145953_StaffManagement` | 28 | Staff: `Ability` renamed `TacticalKnowledge`; new `Development`, `Motivation`, `Scouting`, `MedicalExpertise`, `Reputation` (filled from the old ability, so every role ability is unchanged), `Experience` (0), `Style` (`Balanced`), `PreferredOffense`/`PreferredDefense` (nullable). Rename and add-column only: no table rebuild |
 | `20261120184921_LongTermHistory` | 32 | New tables `SeasonAwards`, `HallOfFame`, `LeagueSeasonSnapshots`; `Players.YouthClubId` and `Staff.FormerPlayerId` (nullable add-columns). Create-table and add-column only; plain IDs, no foreign keys (docs/HISTORY.md) |
 | `20261120170405_NewsAndReputation` | 31 | New tables `NewsItems` and `ReputationChanges` (create-table only; links are plain IDs without foreign keys, docs/NEWS.md) |
+| `20261211095213_PlayerFaces` | — | `Players.FaceUrl` (text(500)?, nullable add-column; docs/PLAYER_MODEL.md "Face image") |
 
 Entities are plain C# classes in `src/Ebm.Domain`. Their mapping (tables, keys, indexes, constraints) lives in
 `src/Ebm.Persistence/Configurations`. The domain validates every value on construction, and the schema
@@ -167,6 +168,7 @@ so `WinTitle` (the enum's CLR default) is always written instead of being replac
 | InjuryStatus | text(16) | `Healthy` (default), `DayToDay`, `Injured` |
 | InjuryReturnDate | date? | Required when `Injured`, null when `Healthy` (domain). Follows the active injury's estimate (docs/INJURIES.md) |
 | RetiredOn | date? | First day after the player retired; null while active (Step 21, `docs/DEVELOPMENT.md` §5) |
+| FaceUrl | text(500)? | Face image: absolute `http`, `https` or `file` URL; null when none (screens show a placeholder) |
 
 Step 05 columns are checked by the domain only: adding check constraints to an existing table would force a rebuild
 (decision 21).

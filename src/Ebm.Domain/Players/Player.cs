@@ -25,6 +25,9 @@ public enum InjuryStatus
 public sealed class Player : Entity<PlayerId>
 {
     public const int NameMaxLength = 60;
+
+    /// <summary>Longest accepted <see cref="FaceUrl"/>.</summary>
+    public const int FaceUrlMaxLength = 500;
     public const int MinHeightCm = 150;
     public const int MaxHeightCm = 250;
     public const int MinWeightKg = 50;
@@ -93,6 +96,12 @@ public sealed class Player : Entity<PlayerId>
 
     /// <summary>Where the player's information comes from (publication, website, database); required when verified.</summary>
     public string? Source { get; private set; }
+
+    /// <summary>
+    /// Where the player's face image is found: an absolute <c>http</c>, <c>https</c> or <c>file</c> URL; <c>null</c> when
+    /// there is none. The image is only loaded by the screens, which show a placeholder when it is missing or cannot be read.
+    /// </summary>
+    public string? FaceUrl { get; private set; }
 
     public int HeightCm { get; private set; }
 
@@ -189,6 +198,30 @@ public sealed class Player : Entity<PlayerId>
     {
         (ProfileStatus, Source) = DataQuality.Check(profileStatus, source, "The player profile");
         (AttributesStatus, _) = DataQuality.Check(attributesStatus, source, "The player attributes");
+    }
+
+    /// <summary>Sets or clears (blank) the face image URL; see <see cref="FaceUrl"/>.</summary>
+    /// <exception cref="DomainValidationException">Not an absolute http, https or file URL, or longer than <see cref="FaceUrlMaxLength"/>.</exception>
+    public void UpdateFace(string? faceUrl)
+    {
+        if (string.IsNullOrWhiteSpace(faceUrl))
+        {
+            FaceUrl = null;
+            return;
+        }
+
+        var url = faceUrl.Trim();
+        if (url.Length > FaceUrlMaxLength)
+        {
+            throw new DomainValidationException($"Face URL must be at most {FaceUrlMaxLength} characters.");
+        }
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "file"))
+        {
+            throw new DomainValidationException($"Face URL must be an absolute http, https or file address; got '{url}'.");
+        }
+
+        FaceUrl = url;
     }
 
     /// <summary>Whether any of the player's nationalities satisfies <paramref name="predicate"/> (e.g. EU/EEA membership).</summary>

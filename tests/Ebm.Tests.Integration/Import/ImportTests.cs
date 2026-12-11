@@ -168,6 +168,24 @@ public sealed class ImportTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Face_urls_are_imported_and_invalid_ones_rejected()
+    {
+        var countries = await WriteAsync("countries.csv", Countries);
+        var players = await WriteAsync("players.csv", PlayerHeader.TrimEnd('\n') + ",faceUrl\n" +
+            $",With,Face,2000-01-01,ITA,205,100,PF{R()},https://example.org/faces/with-face.png\n" +
+            $",No,Face,2001-01-01,ITA,205,100,PF{R()},\n" +
+            $",Bad,Face,2002-01-01,ITA,205,100,PF{R()},faces/bad.png\n");
+
+        var report = await Importer.ImportAsync([countries, players], new ImportOptions());
+
+        var imported = (await ListAsync<Player, PlayerId>()).ToDictionary(p => p.FirstName);
+        Assert.Equal("https://example.org/faces/with-face.png", imported["With"].FaceUrl);
+        Assert.Null(imported["No"].FaceUrl);
+        Assert.DoesNotContain("Bad", imported.Keys);
+        Assert.Contains(report.Records.Single(r => r.Outcome == ImportOutcome.Rejected).Messages, m => m.Contains("Face URL", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Optional_club_fields_are_read_and_validated()
     {
         var countries = await WriteAsync("countries.csv", Countries);

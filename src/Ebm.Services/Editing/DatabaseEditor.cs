@@ -62,6 +62,7 @@ internal sealed class DatabaseEditor : IDatabaseEditor
         player.UpdateTendencies(draft.Tendencies);
         player.UpdateSecondNationality(draft.SecondNationalityId);
         player.UpdateDataQuality(draft.ProfileStatus, draft.AttributesStatus, draft.Source);
+        player.UpdateFace(draft.FaceUrl);
         return player;
     }
 

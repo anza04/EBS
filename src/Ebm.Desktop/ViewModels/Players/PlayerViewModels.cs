@@ -36,6 +36,13 @@ public sealed partial class PlayerProfileViewModel : ObservableObject
     [ObservableProperty]
     private string _title = string.Empty;
 
+    /// <summary>Face image URL of the shown player; <c>null</c> shows the placeholder.</summary>
+    [ObservableProperty]
+    private string? _faceUrl;
+
+    [ObservableProperty]
+    private string _faceInitials = string.Empty;
+
     [ObservableProperty]
     private IReadOnlyList<InfoLine> _details = [];
 
@@ -77,6 +84,8 @@ public sealed partial class PlayerProfileViewModel : ObservableObject
         if (profile is null)
         {
             Title = "Choose a player";
+            FaceUrl = null;
+            FaceInitials = string.Empty;
             Details = Ratings = [];
             Positions = [];
             Groups = [];
@@ -87,6 +96,8 @@ public sealed partial class PlayerProfileViewModel : ObservableObject
         var e = profile.Evaluation;
         var contract = profile.ActiveContract;
         Title = $"{p.FullName} · {PlayerCatalog.DisplayName(p.Position)}";
+        FaceUrl = p.FaceUrl;
+        FaceInitials = PlayerFaceText.Initials(p.FirstName, p.LastName);
         Details =
         [
             new("Born", $"{Date(p.DateOfBirth)} (age {profile.Age})"),
@@ -209,4 +220,15 @@ public sealed partial class PlayerComparisonViewModel : ObservableObject
     async partial void OnPlayerAChanged(PlayerId? value) => await RefreshAsync();
 
     async partial void OnPlayerBChanged(PlayerId? value) => await RefreshAsync();
+}
+
+/// <summary>Text for the face placeholder (Controls/PlayerFace).</summary>
+public static class PlayerFaceText
+{
+    /// <summary>First letters of the first and last name, upper case: "Joseph Mobio" → "JM".</summary>
+    public static string Initials(string? firstName, string? lastName) =>
+        string.Concat(Letter(firstName), Letter(lastName));
+
+    private static string Letter(string? name) =>
+        name?.Trim() is { Length: > 0 } text ? char.ToUpper(text[0], CultureInfo.CurrentCulture).ToString() : string.Empty;
 }

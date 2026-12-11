@@ -9,6 +9,38 @@ public sealed class PlayerModelTests
     private static Player NewPlayer(Position position = Position.SmallForward, int height = 200) =>
         new(PlayerId.New(), "Luca", "Test", new DateOnly(2000, 6, 15), CountryId.New(), height, 95, position, PlayerAttributes.Uniform(60));
 
+    [Theory]
+    [InlineData("https://example.org/faces/1.png")]
+    [InlineData("http://example.org/1.jpg")]
+    [InlineData("file:///C:/faces/1.png")]
+    public void Face_url_accepts_absolute_http_https_and_file_addresses(string url)
+    {
+        var player = NewPlayer();
+
+        player.UpdateFace($"  {url} ");
+
+        Assert.Equal(url, player.FaceUrl);
+    }
+
+    [Theory]
+    [InlineData("faces/1.png")]
+    [InlineData("ftp://example.org/1.png")]
+    [InlineData("javascript:alert(1)")]
+    public void Face_url_rejects_relative_and_other_schemes(string url) =>
+        Assert.Throws<DomainValidationException>(() => NewPlayer().UpdateFace(url));
+
+    [Fact]
+    public void Face_url_is_cleared_by_blank_and_limited_in_length()
+    {
+        var player = NewPlayer();
+        player.UpdateFace("https://example.org/1.png");
+
+        player.UpdateFace("  ");
+
+        Assert.Null(player.FaceUrl);
+        Assert.Throws<DomainValidationException>(() => player.UpdateFace("https://example.org/" + new string('a', Player.FaceUrlMaxLength)));
+    }
+
     [Fact]
     public void Catalogue_has_the_specified_attributes_per_category()
     {

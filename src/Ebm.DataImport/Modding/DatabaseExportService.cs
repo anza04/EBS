@@ -158,6 +158,7 @@ internal sealed class DatabaseExportService(IServiceScopeFactory scopes, ILogger
                 json.WriteString("dataStatus", p.ProfileStatus.ToString());
                 json.WriteString("attributesStatus", p.AttributesStatus.ToString());
                 Optional(json, "source", p.Source);
+                Optional(json, "faceUrl", p.FaceUrl);
                 foreach (var attribute in PlayerCatalog.Attributes)
                 {
                     json.WriteNumber(PlayerCatalog.FieldName(attribute), p.Attributes[attribute]);
