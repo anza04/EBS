@@ -369,3 +369,23 @@ home ORtg = away DRtg, minute-weighted usage and rebound shares add up, turnover
 Stored reports show box-score analytics only; turnover causes, fast-break and second-chance points come from the
 engine (live or just-played matches). Season figures (*Season stats*) sum the stored lines: TS%, eFG%, TOV%, +/−,
 on-court ratings (rows from Step 29 on) and the season shot chart.
+
+## 11. Player form (`PlayerForm`)
+Players do not always play at their ratings. Each match, a player's **form** (in attribute points) is added to every
+skill attribute (all categories but Physical, clamped 1–100) and to his position ratings, so it reaches every formula:
+usage, shot quality, passing, defence, rebounding. Three layers add up (total clamped ±18):
+
+| Layer | Spread (1 SD) | Lasts | Notes |
+|---|---|---|---|
+| Season | (2 + 1.5 if age ≤ 24) × (0.8 + 0.4 × inconsistency) | the season (from 1 July) | 8 % chance of a breakout season: + 4–8 more |
+| Streak | 3 × (0.7 + 0.6 × inconsistency) | turning points every 14 days, smoothstep between | hot and cold spells of two to six weeks |
+| Game | 2.5 + 4.5 × inconsistency | one match | 4 % big night (+ 7–12), 3 % off night (− 5–9) |
+
+Inconsistency = (100 − consistency) / 100. Season + streak (*trend*, ±12) come from the player ID and the match date
+(`MatchSetup.Date`), so they need no storage and every simulation of the same day agrees; the game layer is drawn from
+the match seed. The player profile shows the trend in words (*on fire*, *in form*, *steady*, *out of form*,
+*slumping*). Stars keep the most great games (their base is higher, and attributes cap at 100), but any player can
+have a run of big games or a whole season above his level. The make-probability form of the day (§2.4) still applies
+on top. `MatchSetup.UsePlayerForm = false` makes players play exactly at their ratings, for experiments that measure
+one tactical setting (`TacticalEngineTests`). Measured (`Player_form_makes_individual_games_less_predictable`, 200
+games, quality 60): per-starter standard deviation of points per game 5.2 without form, 5.8 with it.

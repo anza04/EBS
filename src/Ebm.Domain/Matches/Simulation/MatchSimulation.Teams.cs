@@ -17,20 +17,27 @@ public sealed partial class MatchSimulation
     {
         private readonly int[] _ratings;
 
-        public Runner(SheetPlayer sheet, PlayerEvaluation evaluation, TacticalAssignment assignment, double form)
+        public Runner(SheetPlayer sheet, PlayerEvaluation evaluation, TacticalAssignment assignment, double form, double playerForm)
         {
             Player = sheet.Player;
             Priority = sheet.Priority;
             Assignment = assignment;
             Form = form;
-            _ratings = [.. Slots.Select(p => evaluation.At(p).EffectiveRating)];
+            PlayerForm = Math.Clamp(playerForm, -Players.PlayerForm.MaxTotal, Players.PlayerForm.MaxTotal);
+            A = Players.PlayerForm.Apply(Player.Attributes, PlayerForm);
+            var shift = (int)Math.Round(PlayerForm);
+            _ratings = [.. Slots.Select(p => Math.Clamp(evaluation.At(p).EffectiveRating + shift, Player.MinRating, Player.MaxRating))];
             MaxEnergy = Math.Max(MinStartEnergy, Player.Fitness);
             Line = new PlayerLine(Player, sheet.StartingPosition) { Energy = MaxEnergy };
         }
 
         public Player Player { get; }
 
-        public PlayerAttributes A => Player.Attributes;
+        /// <summary>The attributes he plays with today: his own, moved by <see cref="PlayerForm"/> (docs/MATCH_ENGINE.md §11).</summary>
+        public PlayerAttributes A { get; }
+
+        /// <summary>Season, streak and game form together, in attribute points.</summary>
+        public double PlayerForm { get; }
 
         public PlayerTendencies T => Player.Tendencies;
 
@@ -59,7 +66,7 @@ public sealed partial class MatchSimulation
     /// <summary>A team's state: players, the five on court (one per slot, guards first), score, fouls and timeouts.</summary>
     private sealed class Team
     {
-        public Team(TeamSide side, TeamSheet sheet, PlayerRatingCalculator calculator, Random random)
+        public Team(TeamSide side, TeamSheet sheet, PlayerRatingCalculator calculator, Random random, DateOnly? date, bool usePlayerForm)
         {
             Side = side;
             Sheet = sheet;
@@ -70,7 +77,8 @@ public sealed partial class MatchSimulation
                     p,
                     calculator.Evaluate(p.Player),
                     sheet.Tactics.AssignmentOf(p.Player),
-                    (Normal(random) * (0.01 + (0.03 * (100 - p.Player.Attributes.Consistency) / 100.0))) + ChemistryModel.FormEdge(p.Player.Morale))),
+                    (Normal(random) * (0.01 + (0.03 * (100 - p.Player.Attributes.Consistency) / 100.0))) + ChemistryModel.FormEdge(p.Player.Morale),
+                    !usePlayerForm ? 0 : (date is { } day ? Players.PlayerForm.Trend(p.Player, day) : 0) + Players.PlayerForm.Game(p.Player, random))),
             ];
             foreach (var runner in Runners.Where(r => r.Line.StartingPosition is not null))
             {

@@ -187,5 +187,14 @@ public sealed record MatchSetup(TeamSheet Home, TeamSheet Away, int Seed, MatchR
     /// <summary>A neutral venue (a Final Four): the home side gets no home advantage.</summary>
     public bool NeutralVenue { get; init; }
 
+    /// <summary>The day of the match: gives each player's season and streak form (<see cref="Players.PlayerForm.Trend"/>). Without it only the form of the day applies.</summary>
+    public DateOnly? Date { get; init; }
+
+    /// <summary>
+    /// Players play above or below their ratings (docs/MATCH_ENGINE.md §11). Off, every player plays exactly at his
+    /// ratings: for controlled experiments that measure one tactical setting.
+    /// </summary>
+    public bool UsePlayerForm { get; init; } = true;
+
     public TeamSheet Sheet(TeamSide side) => side == TeamSide.Home ? Home : Away;
 }

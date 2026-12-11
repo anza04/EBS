@@ -9,6 +9,13 @@
   <DataTemplate x:Key="Matches.Box">
     <DataGrid ItemsSource="{Binding}" Style="{StaticResource Editor.Grid}" RowHeight="22" FontSize="12">
       <DataGrid.Columns>
+        <DataGridTemplateColumn Width="28" CanUserResize="False" CanUserSort="False">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <ctl:PlayerFace Url="{Binding FaceUrl}" Initials="{Binding FaceInitials}" Width="20" Height="20" CornerRadius="10" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
         <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="*" MinWidth="120" />
         <DataGridTextColumn Header="Min" Binding="{Binding Minutes}" Width="44" />
         <DataGridTextColumn Header="Pts" Binding="{Binding Points}" Width="44" />

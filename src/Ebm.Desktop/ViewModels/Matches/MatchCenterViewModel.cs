@@ -51,8 +51,10 @@ public sealed record SheetRow(string Player, string Position, string Role, int O
 public sealed record EventRow(string Time, string Score, string Team, string Text);
 
 /// <summary>One box-score line (live or stored). Energy and plus-minus are known during a live match only.</summary>
-public sealed record BoxRow(string Player, bool OnCourt, BoxScore Box, int? PlusMinus, double? Energy, bool FouledOut)
+public sealed record BoxRow(string Player, bool OnCourt, BoxScore Box, int? PlusMinus, double? Energy, bool FouledOut, string? FaceUrl = null)
 {
+    public string FaceInitials => PlayerFaceText.Initials(Player);
+
     public string Name => (OnCourt ? "● " : string.Empty) + Player + (FouledOut ? " (5 PF)" : string.Empty);
 
     public int Minutes => Box.Minutes;
@@ -408,8 +410,8 @@ public sealed partial class MatchCenterViewModel : ObservableObject
         SelectedView = 2;
         ScoreText = $"{m.HomeScore} – {m.AwayScore}";
         ClockText = m.Overtimes > 0 ? $"Final ({m.Overtimes} OT)" : "Final";
-        HomeBox = [.. report.HomeLines.Select(l => new BoxRow(l.Player, false, l.BoxScore, null, null, l.BoxScore.PersonalFouls >= 5))];
-        AwayBox = [.. report.AwayLines.Select(l => new BoxRow(l.Player, false, l.BoxScore, null, null, l.BoxScore.PersonalFouls >= 5))];
+        HomeBox = [.. report.HomeLines.Select(l => new BoxRow(l.Player, false, l.BoxScore, null, null, l.BoxScore.PersonalFouls >= 5, l.FaceUrl))];
+        AwayBox = [.. report.AwayLines.Select(l => new BoxRow(l.Player, false, l.BoxScore, null, null, l.BoxScore.PersonalFouls >= 5, l.FaceUrl))];
         TeamStats = Compare(report.HomeStatistics, report.AwayStatistics);
         Analyse([.. report.HomeLines.Select(l => (l.Player, l.BoxScore))], [.. report.AwayLines.Select(l => (l.Player, l.BoxScore))], null, null);
         Report = ReportLines(HomeName, AwayName, m.HomeScore, m.AwayScore, m.Overtimes, report.HomeLines.Select(l => (l.Player, l.BoxScore)), report.AwayLines.Select(l => (l.Player, l.BoxScore)), notes: report.TacticalNotes);
@@ -675,7 +677,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
 
     private static IReadOnlyList<BoxRow> Box(IReadOnlyList<PlayerLine> lines) =>
         [.. lines.OrderByDescending(l => l.IsStarter).ThenByDescending(l => l.SecondsPlayed)
-            .Select(l => new BoxRow(l.Player.FullName, l.IsOnCourt, l.ToBoxScore(), l.PlusMinus, l.Energy, l.FouledOut))];
+            .Select(l => new BoxRow(l.Player.FullName, l.IsOnCourt, l.ToBoxScore(), l.PlusMinus, l.Energy, l.FouledOut, l.Player.FaceUrl))];
 
     private static IReadOnlyList<SheetRow> Sheet(TeamSheet sheet) =>
         [.. sheet.Players.OrderBy(p => p.StartingPosition is null).ThenBy(p => p.StartingPosition).ThenBy(p => p.Priority)

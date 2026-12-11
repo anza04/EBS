@@ -10,6 +10,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   ≤ 500 characters; migration `PlayerFaces`), import/export field `faceUrl`, editable in Editor → Players with a
   preview. The player profile shows the face; a missing URL, an unreachable address or a file that is not an image
   shows a placeholder with the player's initials (`Controls/PlayerFace`, images cached for the session).
+- Player form (docs/MATCH_ENGINE.md §11): players play above or below their ratings by season (with occasional
+  breakout seasons), by hot and cold streaks of a few weeks and by game (big nights and off nights); inconsistent and
+  young players swing more. Shown on the player profile.
+- Player faces also on the squad, tactics (player roles) and match box-score grids (live and stored reports).
 
 ## [1.0.1] — 2026-11-23
 

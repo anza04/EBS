@@ -30,7 +30,7 @@ Code: `src/Ebm.Domain/Players` (model) and `src/Ebm.Domain/Players/Ratings` (for
 
 A player's face is a URL (`Player.FaceUrl`, import field `faceUrl`), never an image stored in the database. The game
 does not check that the address works: screens load it when they show the player (asynchronously, through the
-Windows HTTP cache) and show a placeholder with the player's initials when there is no URL, the address cannot be
+Windows HTTP cache) — the player profile, the editor, the squad and tactics grids and the match box scores — and show a placeholder with the player's initials when there is no URL, the address cannot be
 reached or the file is not an image. Clearing the URL (blank) removes the face.
 
 ## 2. Attributes

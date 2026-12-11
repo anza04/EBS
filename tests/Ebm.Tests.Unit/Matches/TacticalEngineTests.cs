@@ -37,7 +37,7 @@ public sealed class TacticalEngineTests(ITestOutputHelper output)
         .. Enumerable.Range(0, games).Select(i =>
         {
             var (home, away) = teams(i);
-            var sim = new MatchSimulation(new MatchSetup(home, away, i));
+            var sim = new MatchSimulation(new MatchSetup(home, away, i) { UsePlayerForm = false }); // measures tactics alone
             sim.RunToEnd();
             return sim;
         }),

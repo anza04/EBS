@@ -21,6 +21,7 @@ public interface IPlayerProfileService
 /// <param name="SecondNationality">Name of the second citizenship, if any.</param>
 /// <param name="MarketValue">Estimated market value in euros (<c>TransferNegotiator.MarketValue</c>); always an estimate.</param>
 /// <param name="History">Club spells, most recent first.</param>
+/// <param name="Form">Season and streak form today, in attribute points (<see cref="PlayerForm.Trend"/>).</param>
 public sealed record PlayerProfile(
     Player Player,
     string Nationality,
@@ -31,7 +32,8 @@ public sealed record PlayerProfile(
     PlayerEvaluation Evaluation,
     string? SecondNationality = null,
     long MarketValue = 0,
-    IReadOnlyList<ClubSpell>? History = null);
+    IReadOnlyList<ClubSpell>? History = null,
+    double Form = 0);
 
 /// <summary>One club spell of a player; <paramref name="End"/> is <c>null</c> while it is open.</summary>
 public sealed record ClubSpell(string Club, DateOnly Start, DateOnly? End);

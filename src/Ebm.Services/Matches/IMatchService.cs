@@ -97,7 +97,8 @@ public sealed class MatchSession
 }
 
 /// <summary>One player's line of a stored box score.</summary>
-public sealed record BoxScoreLine(PlayerId PlayerId, string Player, BoxScore BoxScore);
+/// <param name="FaceUrl">The player's face image URL, if any (docs/PLAYER_MODEL.md "Face image").</param>
+public sealed record BoxScoreLine(PlayerId PlayerId, string Player, BoxScore BoxScore, string? FaceUrl = null);
 
 /// <summary>A stored match: result, box scores of both teams and team statistics.</summary>
 public sealed record MatchReport(

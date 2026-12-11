@@ -97,24 +97,52 @@ public sealed class MatchStatisticsValidationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Player_form_makes_individual_games_less_predictable()
+    {
+        // The same two teams all season, one game every three days: only the seed, the date and the players' form change.
+        var (home, away) = (SimulationTeams.Team("A", 60, 1), SimulationTeams.Team("B", 60, 2));
+        double Spread(bool form)
+        {
+            var points = Enumerable.Range(0, 200).Select(i =>
+            {
+                var sim = new MatchSimulation(new MatchSetup(home, away, i) { UsePlayerForm = form, Date = new DateOnly(2026, 10, 1).AddDays(i * 3) });
+                sim.RunToEnd();
+                return sim.Lines(TeamSide.Home).Take(5).Select(l => (double)l.Points).ToList();
+            }).ToList();
+
+            // Mean, over the five starters, of the standard deviation of their points per game.
+            return Enumerable.Range(0, 5).Average(p =>
+            {
+                var values = points.Select(g => g[p]).ToList();
+                var mean = values.Average();
+                return Math.Sqrt(values.Sum(v => (v - mean) * (v - mean)) / values.Count);
+            });
+        }
+
+        var (plain, withForm) = (Spread(false), Spread(true));
+        output.WriteLine($"Points per game, standard deviation per starter: ratings only {plain:F2}, with form {withForm:F2}");
+        Assert.True(withForm > plain * 1.1, $"{withForm:F2} vs {plain:F2}");
+    }
+
+    [Fact]
     public void Tactical_settings_change_the_game()
     {
         TeamTactics With(OffensiveSystem system, int tempo) => TeamTactics.Default with { OffensiveSystem = system, Offense = new OffensiveSettings { Tempo = tempo } };
 
-        var slow = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i, With(OffensiveSystem.PostOriented, 1)), SimulationTeams.Team("B", 60, i + 1, With(OffensiveSystem.PostOriented, 1)), i));
-        var fast = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i, With(OffensiveSystem.Transition, 5)), SimulationTeams.Team("B", 60, i + 1, With(OffensiveSystem.Transition, 5)), i));
+        var slow = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i, With(OffensiveSystem.PostOriented, 1)), SimulationTeams.Team("B", 60, i + 1, With(OffensiveSystem.PostOriented, 1)), i) { UsePlayerForm = false });
+        var fast = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i, With(OffensiveSystem.Transition, 5)), SimulationTeams.Team("B", 60, i + 1, With(OffensiveSystem.Transition, 5)), i) { UsePlayerForm = false });
         output.WriteLine($"slow {slow}\nfast {fast}");
         Assert.True(fast.Possessions > slow.Possessions + 8, "Tempo and transition must add possessions.");
         Assert.True(fast.Points > slow.Points + 8);
 
-        var fiveOut = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i, With(OffensiveSystem.FiveOut, 3)), SimulationTeams.Team("B", 60, i + 1), i));
-        var post = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i, With(OffensiveSystem.PostOriented, 3)), SimulationTeams.Team("B", 60, i + 1), i));
+        var fiveOut = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i, With(OffensiveSystem.FiveOut, 3)), SimulationTeams.Team("B", 60, i + 1), i) { UsePlayerForm = false });
+        var post = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i, With(OffensiveSystem.PostOriented, 3)), SimulationTeams.Team("B", 60, i + 1), i) { UsePlayerForm = false });
         output.WriteLine($"five-out {fiveOut}\npost {post}");
         Assert.True(fiveOut.ThreeShare > post.ThreeShare + 0.08, "Five-out must shoot more threes than a post offense.");
 
         // A full-court press forces turnovers.
-        var press = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i), SimulationTeams.Team("B", 60, i + 1, TeamTactics.Default with { DefensiveSystem = DefensiveSystem.FullCourtPress }), i));
-        var man = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i), SimulationTeams.Team("B", 60, i + 1), i));
+        var press = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i), SimulationTeams.Team("B", 60, i + 1, TeamTactics.Default with { DefensiveSystem = DefensiveSystem.FullCourtPress }), i) { UsePlayerForm = false });
+        var man = Run(150, i => new MatchSetup(SimulationTeams.Team("A", 60, i), SimulationTeams.Team("B", 60, i + 1), i) { UsePlayerForm = false });
         Assert.True(press.Turnovers > man.Turnovers + 1, $"press {press.Turnovers:F1} vs man {man.Turnovers:F1}");
     }
 }

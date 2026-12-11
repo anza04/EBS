@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:cl="clr-namespace:Ebm.Desktop.ViewModels.Clubs">
+                    xmlns:cl="clr-namespace:Ebm.Desktop.ViewModels.Clubs"
+                    xmlns:ctl="clr-namespace:Ebm.Desktop.Controls">
   <!-- Club profile and squad screens. Uses the tokens from Shell.xaml, the styles from Editor.xaml and Players.Lines from Players.xaml. -->
 
   <DataTemplate DataType="{x:Type cl:ClubProfileViewModel}">
@@ -72,6 +73,13 @@
           </Grid.RowDefinitions>
           <DataGrid ItemsSource="{Binding Rows}" Style="{StaticResource Editor.Grid}" RowHeight="30">
             <DataGrid.Columns>
+              <DataGridTemplateColumn Width="34" CanUserResize="False" CanUserSort="False">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <ctl:PlayerFace Url="{Binding FaceUrl}" Initials="{Binding FaceInitials}" Width="26" Height="26" CornerRadius="13" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="*" MinWidth="140" />
               <DataGridTextColumn Header="Position" Binding="{Binding Position}" Width="100" />
               <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="48" />

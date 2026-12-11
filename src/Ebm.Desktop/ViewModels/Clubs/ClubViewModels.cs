@@ -131,6 +131,10 @@ public sealed partial class SquadRow : ObservableObject
 
     public string Name => Player.Player.FullName;
 
+    public string? FaceUrl => Player.Player.FaceUrl;
+
+    public string FaceInitials => PlayerFaceText.Initials(Player.Player.FirstName, Player.Player.LastName);
+
     public string Position => Format.Name(Player.Player.Position);
 
     public int Age => Player.Age;

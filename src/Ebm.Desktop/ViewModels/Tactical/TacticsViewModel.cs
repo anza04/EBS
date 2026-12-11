@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Ebm.Desktop.ViewModels.Editor;
+using Ebm.Desktop.ViewModels.Players;
 using Ebm.Domain.Clubs;
 using Ebm.Domain.Common;
 using Ebm.Domain.Players;
@@ -39,6 +40,10 @@ public sealed partial class AssignmentRowViewModel : ObservableObject
     public TacticSquadPlayer Player { get; }
 
     public string Name => Player.Player.FullName;
+
+    public string? FaceUrl => Player.Player.FaceUrl;
+
+    public string FaceInitials => PlayerFaceText.Initials(Player.Player.FirstName, Player.Player.LastName);
 
     public string Position => PlayerCatalog.DisplayName(Player.Player.Position);
 

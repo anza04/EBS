@@ -147,7 +147,8 @@ internal sealed class PlayerProfileService : IPlayerProfileService
                 evaluation,
                 second?.Name,
                 value,
-                history);
+                history,
+                PlayerForm.Trend(player, today));
         }
 
         return result;

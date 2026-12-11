@@ -118,6 +118,7 @@ public sealed partial class PlayerProfileViewModel : ObservableObject
             new("Reputation", Number(p.Reputation)),
             new("Fitness", $"{p.Fitness}%"),
             new("Morale", Number(p.Morale)),
+            new("Form", $"{PlayerForm.Describe(profile.Form)} ({Math.Round(profile.Form).ToString("+0;-0;0", CultureInfo.CurrentCulture)})"),
             new("Injury", p.InjuryStatus == InjuryStatus.Healthy ? "healthy"
                 : $"{PlayerCatalog.DisplayName(p.InjuryStatus)}{(p.InjuryReturnDate is { } back ? $", back {Date(back)}" : string.Empty)}"),
         ];
@@ -228,6 +229,18 @@ public static class PlayerFaceText
     /// <summary>First letters of the first and last name, upper case: "Joseph Mobio" → "JM".</summary>
     public static string Initials(string? firstName, string? lastName) =>
         string.Concat(Letter(firstName), Letter(lastName));
+
+    /// <summary>Initials of a full name: first letters of its first and last word.</summary>
+    public static string Initials(string? fullName)
+    {
+        var words = (fullName ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return words.Length switch
+        {
+            0 => string.Empty,
+            1 => Letter(words[0]),
+            _ => Initials(words[0], words[^1]),
+        };
+    }
 
     private static string Letter(string? name) =>
         name?.Trim() is { Length: > 0 } text ? char.ToUpper(text[0], CultureInfo.CurrentCulture).ToString() : string.Empty;

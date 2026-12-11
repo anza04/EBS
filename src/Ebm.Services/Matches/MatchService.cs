@@ -77,7 +77,7 @@ internal sealed class MatchService(
         }
 
         var (margin, neutral) = await CupSetupAsync(preview.Fixture, cancellationToken).ConfigureAwait(false);
-        var setup = new MatchSetup(preview.Home, preview.Away, seed ?? Random.Shared.Next()) { OvertimeMargin = margin, NeutralVenue = neutral };
+        var setup = new MatchSetup(preview.Home, preview.Away, seed ?? Random.Shared.Next()) { OvertimeMargin = margin, NeutralVenue = neutral, Date = preview.Fixture.Date };
         return new MatchSession(preview.Fixture, preview.Competition, new MatchSimulation(setup, mode, calculator));
     }
 
@@ -127,7 +127,7 @@ internal sealed class MatchService(
         if (home is not null && away is not null)
         {
             var (margin, neutral) = await CupSetupAsync(fixture, cancellationToken).ConfigureAwait(false);
-            var simulation = new MatchSimulation(new MatchSetup(home, away, seed ?? Random.Shared.Next()) { OvertimeMargin = margin, NeutralVenue = neutral }, SimulationMode.Instant, calculator);
+            var simulation = new MatchSimulation(new MatchSetup(home, away, seed ?? Random.Shared.Next()) { OvertimeMargin = margin, NeutralVenue = neutral, Date = fixture.Date }, SimulationMode.Instant, calculator);
             simulation.RunToEnd();
             return await SaveCoreAsync(new MatchSession(fixture, competition, simulation), cancellationToken).ConfigureAwait(false);
         }
@@ -199,12 +199,12 @@ internal sealed class MatchService(
         var away = (await Repo<Club, ClubId>(s).FindAsync(fixture.AwayClubId, cancellationToken).ConfigureAwait(false))!;
         var lines = await Repo<PlayerMatchStatistics, PlayerMatchStatisticsId>(s).ListAsync(x => x.MatchId == matchId, cancellationToken).ConfigureAwait(false);
         var playerIds = lines.Select(l => l.PlayerId).ToList();
-        var names = (await Repo<Player, PlayerId>(s).ListAsync(p => playerIds.Contains(p.Id), cancellationToken).ConfigureAwait(false)).ToDictionary(p => p.Id, p => p.FullName);
+        var players = (await Repo<Player, PlayerId>(s).ListAsync(p => playerIds.Contains(p.Id), cancellationToken).ConfigureAwait(false)).ToDictionary(p => p.Id);
 
         IReadOnlyList<BoxScoreLine> Side(ClubId club) =>
         [
             .. lines.Where(l => l.ClubId == club)
-                .Select(l => new BoxScoreLine(l.PlayerId, names.GetValueOrDefault(l.PlayerId, "?"), l.BoxScore))
+                .Select(l => new BoxScoreLine(l.PlayerId, players.GetValueOrDefault(l.PlayerId)?.FullName ?? "?", l.BoxScore, players.GetValueOrDefault(l.PlayerId)?.FaceUrl))
                 .OrderByDescending(l => l.BoxScore.Minutes).ThenBy(l => l.Player),
         ];
 

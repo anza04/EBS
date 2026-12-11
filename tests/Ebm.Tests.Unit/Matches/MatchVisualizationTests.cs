@@ -10,7 +10,7 @@ namespace Ebm.Tests.Unit.Matches;
 public sealed class MatchVisualizationTests
 {
     private static MatchSetup Setup(int seed) =>
-        new(SimulationTeams.Team("Home", 60, seed * 2), SimulationTeams.Team("Away", 60, (seed * 2) + 1, players: seed % 3 == 0 ? 8 : 12), seed);
+        new(SimulationTeams.Team("Home", 60, seed * 2), SimulationTeams.Team("Away", 60, (seed * 2) + 1, players: seed % 3 == 0 ? 8 : 12), seed) { UsePlayerForm = false };
 
     private static (MatchSimulation Sim, CourtTracker Tracker) Watch(int seed, SimulationMode mode = SimulationMode.Commentary, MatchSetup? setup = null)
     {
