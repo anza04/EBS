@@ -62,9 +62,16 @@ internal sealed class MatchService(
             return null;
         }
 
-        var home = await SheetAsync(fixture.HomeClubId, cancellationToken).ConfigureAwait(false);
-        var away = await SheetAsync(fixture.AwayClubId, cancellationToken).ConfigureAwait(false);
-        return new MatchPreview(fixture, competition, home, away, result);
+        List<string> homeNews = [], awayNews = [];
+        var home = await SheetAsync(fixture.HomeClubId, cancellationToken, homeNews).ConfigureAwait(false);
+        var away = await SheetAsync(fixture.AwayClubId, cancellationToken, awayNews).ConfigureAwait(false);
+        var neutral = result is null && (await CupSetupAsync(fixture, cancellationToken).ConfigureAwait(false)).Neutral;
+        return new MatchPreview(fixture, competition, home, away, result)
+        {
+            Outlook = MatchOutlook.Of(home, away, fixture.Date, neutral, calculator),
+            HomeNews = homeNews,
+            AwayNews = awayNews,
+        };
     }
 
     public async Task<MatchSession> StartAsync(FixtureId fixtureId, SimulationMode mode, int? seed = null, CancellationToken cancellationToken = default)
@@ -282,10 +289,15 @@ internal sealed class MatchService(
         }
     }
 
-    private async Task<TeamSheet> SheetAsync(ClubId clubId, CancellationToken cancellationToken)
+    private async Task<TeamSheet> SheetAsync(ClubId clubId, CancellationToken cancellationToken, List<string>? news = null)
     {
         var roster = await clubs.GetRosterAsync(clubId, cancellationToken).ConfigureAwait(false)
             ?? throw new DomainException("A club of this fixture no longer exists in the database.");
+        news?.AddRange(roster.Players
+            .Where(p => p.Player.InjuryStatus != InjuryStatus.Healthy)
+            .Select(p => p.Player.InjuryStatus == InjuryStatus.Injured
+                ? $"{p.Player.FullName} is out{(p.Player.InjuryReturnDate is { } back ? $" until {back:d}" : string.Empty)}."
+                : $"{p.Player.FullName} is doubtful."));
         var teamTactics = await tactics.GetMatchTacticsAsync(clubId, cancellationToken).ConfigureAwait(false);
         var sheet = TeamSheet.Pick(
             clubId,

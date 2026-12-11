@@ -75,7 +75,16 @@ public sealed record CompetitionSeason(Competition Competition, Season Season)
 public sealed record FixtureLine(Fixture Fixture, string HomeClub, string AwayClub, Match? Match);
 
 /// <summary>What the match preview shows.</summary>
-public sealed record MatchPreview(Fixture Fixture, string Competition, TeamSheet Home, TeamSheet Away, Match? Result);
+public sealed record MatchPreview(Fixture Fixture, string Competition, TeamSheet Home, TeamSheet Away, Match? Result)
+{
+    /// <summary>Key matchup and the bookmakers' view (docs/MATCH_ENGINE.md §12.6).</summary>
+    public MatchOutlook? Outlook { get; init; }
+
+    /// <summary>Injury news: players ruled out or doubtful, one line each.</summary>
+    public IReadOnlyList<string> HomeNews { get; init; } = [];
+
+    public IReadOnlyList<string> AwayNews { get; init; } = [];
+}
 
 /// <summary>A match in progress: the fixture and its simulation. The UI drives the simulation, then saves the session.</summary>
 public sealed class MatchSession

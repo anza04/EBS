@@ -25,6 +25,9 @@ public enum MatchEventKind
     Situation,
     PeriodEnd,
     GameEnd,
+
+    /// <summary>A storyline moment: runs, crowd, hot and cold shooters, lead changes, milestones, team talks, clutch time (§12).</summary>
+    Highlight,
 }
 
 /// <summary>
@@ -121,6 +124,15 @@ public sealed class PlayerLine
 
     /// <summary>Current energy, 0–100: falls on court, recovers on the bench (docs/MATCH_ENGINE.md §4).</summary>
     public double Energy { get; internal set; }
+
+    /// <summary>Field goals in a row: made (positive) or missed (negative) (docs/MATCH_ENGINE.md §12.3).</summary>
+    public int Streak { get; internal set; }
+
+    /// <summary>Three or more field goals in a row.</summary>
+    public bool IsHot => Streak >= MatchSimulation.HotStreak;
+
+    /// <summary>Four or more misses in a row.</summary>
+    public bool IsCold => Streak <= -MatchSimulation.ColdStreak;
 
     public bool IsOnCourt { get; internal set; }
 

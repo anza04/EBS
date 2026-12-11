@@ -17,6 +17,22 @@
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
         <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="*" MinWidth="120" />
+        <DataGridTextColumn Header="Rtg" Binding="{Binding RatingText}" Width="46">
+          <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock">
+              <Setter Property="FontWeight" Value="Bold" />
+              <Setter Property="VerticalAlignment" Value="Center" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding RatingBand}" Value="high">
+                  <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding RatingBand}" Value="low">
+                  <Setter Property="Foreground" Value="{StaticResource Brush.Error}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DataGridTextColumn.ElementStyle>
+        </DataGridTextColumn>
         <DataGridTextColumn Header="Min" Binding="{Binding Minutes}" Width="44" />
         <DataGridTextColumn Header="Pts" Binding="{Binding Points}" Width="44" />
         <DataGridTextColumn Header="FG" Binding="{Binding FieldGoals}" Width="54" />
@@ -118,6 +134,7 @@
         <!-- Scoreboard and match views -->
         <DockPanel Grid.Column="1" Margin="12,0,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12">
+            <StackPanel>
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -131,17 +148,34 @@
               <StackPanel Grid.Column="1" Margin="20,0">
                 <TextBlock Text="{Binding ScoreText}" FontSize="30" FontWeight="Bold" Foreground="{StaticResource Brush.Text}" HorizontalAlignment="Center" />
                 <TextBlock Text="{Binding ClockText}" Style="{StaticResource Text.Label}" HorizontalAlignment="Center" />
+                <TextBlock Text="CLUTCH TIME" Foreground="#D32F2F" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,2,0,0"
+                           Visibility="{Binding IsClutch, Converter={StaticResource Matches.Visible}}" />
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock Text="{Binding AwayName}" Style="{StaticResource Text.Title}" />
                 <TextBlock Text="{Binding AwayInfo}" Style="{StaticResource Text.Muted}" />
               </StackPanel>
             </Grid>
+            <!-- Momentum meter (docs/MATCH_ENGINE.md §12.1): home fills leftwards from the centre, away rightwards. -->
+            <StackPanel Margin="0,8,0,0" Visibility="{Binding IsLive, Converter={StaticResource Matches.Visible}}">
+              <Grid Height="6">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="2" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <ProgressBar Value="{Binding MomentumHome, Mode=OneWay}" Maximum="100" FlowDirection="RightToLeft" Foreground="#1C7ED6" Background="#E9ECEF" BorderThickness="0" />
+                <ProgressBar Grid.Column="2" Value="{Binding MomentumAway, Mode=OneWay}" Maximum="100" Foreground="#E03131" Background="#E9ECEF" BorderThickness="0" />
+              </Grid>
+              <TextBlock Text="{Binding MomentumText}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+            </StackPanel>
+            </StackPanel>
           </Border>
           <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedView}">
             <TabItem Header="Preview">
               <Grid Margin="8">
                 <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
@@ -150,10 +184,55 @@
                   <ColumnDefinition Width="8" />
                   <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding HomeTactics}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,6" />
-                <TextBlock Grid.Column="2" Text="{Binding AwayTactics}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,6" />
-                <ContentControl Grid.Row="1" Content="{Binding HomeSheet}" ContentTemplate="{StaticResource Matches.Sheet}" />
-                <ContentControl Grid.Row="1" Grid.Column="2" Content="{Binding AwaySheet}" ContentTemplate="{StaticResource Matches.Sheet}" />
+                <!-- Pre-game card (docs/MATCH_ENGINE.md §12.6): key matchup, favourite, injury news. -->
+                <Border Grid.ColumnSpan="3" Style="{StaticResource Card}" Padding="12" Margin="0,0,0,8"
+                        Visibility="{Binding ShowPreviewCard, Converter={StaticResource Matches.Visible}}">
+                  <StackPanel>
+                    <TextBlock Text="KEY MATCHUP" Style="{StaticResource Text.Label}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <Grid Margin="0,8,0,0">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel DataContext="{Binding HomeStar}" HorizontalAlignment="Center">
+                        <ctl:PlayerFace Url="{Binding FaceUrl}" Initials="{Binding FaceInitials}" Width="72" Height="96" CornerRadius="6" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding Player}" Style="{StaticResource Text.Title}" HorizontalAlignment="Center" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource Text.Muted}" HorizontalAlignment="Center">
+                          <Run Text="{Binding Position, Mode=OneWay}" /><Run Text=" · Ovr " /><Run Text="{Binding Overall, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Text.Label}" HorizontalAlignment="Center">
+                          <Run Text="{Binding FormArrow, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding FormText, Mode=OneWay}" />
+                        </TextBlock>
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="vs" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Brush.Text}" VerticalAlignment="Center" Margin="20,0" />
+                      <StackPanel Grid.Column="2" DataContext="{Binding AwayStar}" HorizontalAlignment="Center">
+                        <ctl:PlayerFace Url="{Binding FaceUrl}" Initials="{Binding FaceInitials}" Width="72" Height="96" CornerRadius="6" HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding Player}" Style="{StaticResource Text.Title}" HorizontalAlignment="Center" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource Text.Muted}" HorizontalAlignment="Center">
+                          <Run Text="{Binding Position, Mode=OneWay}" /><Run Text=" · Ovr " /><Run Text="{Binding Overall, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Text.Label}" HorizontalAlignment="Center">
+                          <Run Text="{Binding FormArrow, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding FormText, Mode=OneWay}" />
+                        </TextBlock>
+                      </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding Favourite}" Style="{StaticResource Text.Label}" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                    <Grid Margin="0,8,0,0">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding HomeNews}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" />
+                      <TextBlock Grid.Column="2" Text="{Binding AwayNews}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+                <TextBlock Grid.Row="1" Text="{Binding HomeTactics}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding AwayTactics}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                <ContentControl Grid.Row="2" Content="{Binding HomeSheet}" ContentTemplate="{StaticResource Matches.Sheet}" />
+                <ContentControl Grid.Row="2" Grid.Column="2" Content="{Binding AwaySheet}" ContentTemplate="{StaticResource Matches.Sheet}" />
               </Grid>
             </TabItem>
             <TabItem Header="Play-by-play">
@@ -229,7 +308,31 @@
               </ScrollViewer>
             </TabItem>
             <TabItem Header="Report">
-              <ContentControl Content="{Binding Report}" ContentTemplate="{StaticResource Players.Lines}" Margin="12" />
+              <DockPanel Margin="12">
+                <!-- Player of the game (docs/MATCH_ENGINE.md §12.5). -->
+                <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12" Margin="0,0,0,12"
+                        Visibility="{Binding HasPlayerOfGame, Converter={StaticResource Matches.Visible}}">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ctl:PlayerFace Url="{Binding PlayerOfGame.FaceUrl}" Initials="{Binding PlayerOfGame.FaceInitials}" Width="72" Height="96" CornerRadius="6" />
+                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                      <TextBlock Text="PLAYER OF THE GAME" Style="{StaticResource Text.Label}" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding PlayerOfGame.Player}" Style="{StaticResource Text.Title}" />
+                      <TextBlock Text="{Binding PlayerOfGame.Team}" Style="{StaticResource Text.Muted}" />
+                      <TextBlock Text="{Binding PlayerOfGame.StatLine}" Style="{StaticResource Text.Label}" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
+                      <TextBlock Text="{Binding PlayerOfGame.Rating}" FontSize="30" FontWeight="Bold" Foreground="{StaticResource Brush.Text}" HorizontalAlignment="Center" />
+                      <TextBlock Text="rating" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <ContentControl Content="{Binding Report}" ContentTemplate="{StaticResource Players.Lines}" />
+              </DockPanel>
             </TabItem>
             <TabItem Header="Court">
               <DockPanel Margin="8">
@@ -283,6 +386,29 @@
                   <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding LiveIntensity}" />
                 </UniformGrid>
                 <Button Content="Apply tactics" Command="{Binding ApplyTacticsCommand}" Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="12" Margin="0,12,0,0" Visibility="{Binding CanIntervene, Converter={StaticResource Matches.Visible}}">
+              <StackPanel>
+                <TextBlock Text="Clutch call" Style="{StaticResource Text.Title}" />
+                <TextBlock Text="Go-to player" Style="{StaticResource Form.Label}" />
+                <ComboBox ItemsSource="{Binding ClutchPlayers}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding ClutchPlayer}" />
+                <TextBlock Text="Play" Style="{StaticResource Form.Label}" />
+                <ComboBox ItemsSource="{Binding ClutchPlays}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding SelectedClutchPlay}" />
+                <Button Content="Set clutch call" Command="{Binding SetClutchCallCommand}" Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                <TextBlock Text="Used in the last 2 minutes of a game within 5 points." Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="12" Margin="0,12,0,0" Visibility="{Binding CanIntervene, Converter={StaticResource Matches.Visible}}">
+              <StackPanel>
+                <TextBlock Text="Team talk" Style="{StaticResource Text.Title}" />
+                <TextBlock Text="Talk" Style="{StaticResource Form.Label}" />
+                <ComboBox ItemsSource="{Binding Talks}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding SelectedTalk}" />
+                <TextBlock Text="Opponent to lock down" Style="{StaticResource Form.Label}" />
+                <ComboBox ItemsSource="{Binding TalkTargets}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding TalkTarget}" />
+                <Button Content="Give team talk" Command="{Binding GiveTalkCommand}" IsEnabled="{Binding CanTalk}" Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                        ToolTip="Lasts eight of your possessions; how well it works depends on your players and the score." />
+                <TextBlock Text="{Binding TalkStatus}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
               </StackPanel>
             </Border>
           </StackPanel>

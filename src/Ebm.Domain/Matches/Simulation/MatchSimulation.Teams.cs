@@ -119,6 +119,27 @@ public sealed partial class MatchSimulation
         /// <summary>The next possession starts with a play drawn up in the team's own timeout.</summary>
         public bool AfterTimeout { get; set; }
 
+        /// <summary>A team talk can be given now (after the team's own timeout or between periods; §12.4).</summary>
+        public bool TalkReady { get; set; }
+
+        public TeamTalk? Talk { get; set; }
+
+        /// <summary>The opponent a <see cref="TeamTalk.LockDown"/> talk targets.</summary>
+        public Runner? TalkTarget { get; set; }
+
+        /// <summary>How well the players took the talk, 0.3–1.5.</summary>
+        public double TalkPower { get; set; }
+
+        /// <summary>The talk lasts until the team has played this many possessions.</summary>
+        public int TalkUntil { get; set; }
+
+        public bool Talking(TeamTalk talk) => Talk == talk && Possessions < TalkUntil;
+
+        /// <summary>The user's clutch-time call (§12.2): go-to player and play.</summary>
+        public Runner? ClutchPlayer { get; set; }
+
+        public ClutchPlay ClutchCall { get; set; }
+
         /// <summary>Points from field goals, and those at the rim or in the post: what the opposing coach reads.</summary>
         public int FieldGoalPoints { get; set; }
 

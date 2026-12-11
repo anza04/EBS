@@ -124,6 +124,8 @@ public sealed partial class MatchSimulation
             Period++;
             SecondsLeft = Period <= _rules.Periods ? _rules.PeriodSeconds : _rules.OvertimeSeconds;
         }
+
+        AfterPeriod();
     }
 
     private void Finish()
@@ -173,6 +175,7 @@ public sealed partial class MatchSimulation
             }
         }
 
+        BeforePossession();
         var off = Get(_possession);
         var def = Get(_possession.Other());
         _possessions++;
@@ -223,7 +226,7 @@ public sealed partial class MatchSimulation
             }
             else
             {
-                var mean = fastBreak ? 5.0 : secondChance ? 6.5 : PossessionMean(off, def) * (secondary ? 0.6 : 1);
+                var mean = fastBreak ? 5.0 : secondChance ? 6.5 : PossessionMean(off, def) * (secondary ? 0.6 : 1) * TalkPace(off);
                 seconds = Math.Max(2.0, mean + (Normal(_random) * (fastBreak ? 1.5 : secondChance ? 3.0 : 4.5)));
             }
 
@@ -252,7 +255,7 @@ public sealed partial class MatchSimulation
             if (!lastShot)
             {
                 var handler = BallHandler(off);
-                if (_random.NextDouble() < TurnoverChance(off, def, handler, fastBreak))
+                if (_random.NextDouble() < TurnoverChance(off, def, handler, fastBreak) * TalkTurnovers(off, def))
                 {
                     Turnover(off, def);
                     return;
@@ -585,6 +588,7 @@ public sealed partial class MatchSimulation
         p += 0.05 * (5 - def.OnCourt.Count());
         p += fastBreak && type == ShotType.Rim ? 0.1 : 0;
         p -= lastShot && _clock < 3 ? 0.1 : 0;
+        p += DramaEdge(off, def, shooter);
         return Math.Clamp(p, 0.05, 0.9);
     }
 
@@ -693,7 +697,9 @@ public sealed partial class MatchSimulation
                 loser.Player.Id,
                 thief.Player.Id,
                 0,
-                intercepted ? $"{thief.Name} intercepts a pass from {loser.Name}." : $"{thief.Name} steals the ball from {loser.Name}.");
+                intercepted
+                    ? Say($"{thief.Name} intercepts a pass from {loser.Name}.", $"{thief.Name} jumps the passing lane and picks off {loser.Name}.", $"{thief.Name} reads {loser.Name}'s pass and intercepts it.")
+                    : Say($"{thief.Name} steals the ball from {loser.Name}.", $"{thief.Name} strips {loser.Name}.", $"{thief.Name} pokes the ball away from {loser.Name}."));
             ChangePossession(stolen: true, intercepted);
             return;
         }
@@ -701,7 +707,7 @@ public sealed partial class MatchSimulation
         if (_random.NextDouble() < 0.15 * (0.6 + (0.8 * loser.T.DriveToBasket / 100.0)))
         {
             off.TurnoverCauses[(int)TurnoverCause.OffensiveFoul]++;
-            Emit(MatchEventKind.Turnover, off.Side, loser.Player.Id, null, 0, $"Offensive foul on {loser.Name}.");
+            Emit(MatchEventKind.Turnover, off.Side, loser.Player.Id, null, 0, Say($"Offensive foul on {loser.Name}.", $"{loser.Name} is called for the charge.", $"Offensive foul: {loser.Name} pushes off."));
             AddFoul(off, loser, null);
             if (IsFinished)
             {
@@ -714,9 +720,9 @@ public sealed partial class MatchSimulation
             off.TurnoverCauses[(int)cause]++;
             var what = cause switch
             {
-                TurnoverCause.BadPass => "throws the ball away",
-                TurnoverCause.Travelling => "is called for travelling",
-                _ => "loses the ball out of bounds",
+                TurnoverCause.BadPass => Say("throws the ball away", "sends a pass into the stands", "makes a careless pass"),
+                TurnoverCause.Travelling => Say("is called for travelling", "is whistled for a travel", "takes too many steps"),
+                _ => Say("loses the ball out of bounds", "steps out of bounds", "fumbles the ball out of bounds"),
             };
             Emit(MatchEventKind.Turnover, off.Side, loser.Player.Id, null, 0, $"{loser.Name} {what}.");
         }
@@ -760,14 +766,28 @@ public sealed partial class MatchSimulation
         var clutch = IsClutch();
         var hurried = lastShot && _clock < 3;
         double Weight(Runner r) => Usage(off, r) * (r == hunted ? TacticalModel.HuntedUsage : 1) * HotHand(off, r)
-            * IsolationUsage(r) * (clutch ? ClutchUsage(off, r) : 1);
+            * IsolationUsage(r) * (clutch ? ClutchUsage(off, r) : 1) * DramaUsage(def, r);
         var shooter = Pick(off.OnCourt.ToList(), Weight);
-        var pickAndRoll = off.Tactics.OffensiveSystem == OffensiveSystem.PickAndRoll
-            || _random.NextDouble() < 0.15 * (1 + Level(off.Tactics.Offense.PickAndRollFrequency));
+
+        // The user's clutch call (docs/MATCH_ENGINE.md §12.2): the go-to player takes most shots, the play sets the look.
+        var call = ClutchCallFor(off, fastBreak);
+        if (call is not null && off.ClutchPlayer is { Line.IsOnCourt: true } go && _random.NextDouble() < 0.8)
+        {
+            shooter = go;
+        }
+
+        forceThree |= call == ClutchPlay.CornerThree;
+        var pickAndRoll = call switch
+        {
+            ClutchPlay.PickAndRoll => true,
+            ClutchPlay.Isolation => false,
+            _ => off.Tactics.OffensiveSystem == OffensiveSystem.PickAndRoll
+                || _random.NextDouble() < 0.15 * (1 + Level(off.Tactics.Offense.PickAndRollFrequency)),
+        };
         var (type, defender, switched) = Attempt(off, def, guards, shooter, hunted, pickAndRoll, fastBreak, lastShot, forceThree ? ShotType.Three : null);
         var contest = Contest(off, def, shooter, defender, type, fastBreak, secondary, kickOut: false, hurried);
         Runner? passer = null;
-        if (contest == ShotContest.Tight && !fastBreak && !lastShot && !forceThree && off.OnCourt.Count() > 1
+        if (contest == ShotContest.Tight && !fastBreak && !lastShot && !forceThree && call is null && off.OnCourt.Count() > 1
             && _random.NextDouble() < PassUpChance(off, shooter))
         {
             // Player decision-making (docs/MATCH_ENGINE.md §9.3): the tight shot is passed up for a teammate's.
@@ -779,13 +799,18 @@ public sealed partial class MatchSimulation
         }
 
         var zone = PickZone(off, def, shooter, type, fastBreak, hurried);
+        if (call == ClutchPlay.CornerThree && type == ShotType.Three)
+        {
+            zone = _random.NextDouble() < 0.5 ? ShotZone.CornerThreeLeft : ShotZone.CornerThreeRight;
+        }
+
         var (x, y) = Spot(zone, hurried);
         var shot = new ShotContext(type, x, y, contest, fastBreak, clutch, defender, passer);
-        edge += ZoneEdge(type, zone, ShotZones.Distance(x, y)) + ContestEdge(contest) + (clutch ? ClutchEdge(shooter) : 0);
+        edge += ZoneEdge(type, zone, ShotZones.Distance(x, y)) + ContestEdge(contest) + (clutch ? ClutchEdge(shooter) : 0) + (call == ClutchPlay.Isolation ? IsolationEdge(shooter) : 0);
         var chance = MakeChance(off, def, shooter, defender, type, fastBreak, lastShot, pickAndRoll && !switched, edge);
         var points = type == ShotType.Three ? 3 : 2;
 
-        var foulChance = defender is null ? 0 : ShootingFoulChance(def, defender, type, fastBreak) * ContestFoulFactor(contest, defender) * FoulDrawing(shooter, type);
+        var foulChance = defender is null ? 0 : ShootingFoulChance(def, defender, type, fastBreak) * ContestFoulFactor(contest, defender) * FoulDrawing(shooter, type) * TalkFouls(def);
         if (defender is not null && _random.NextDouble() < foulChance)
         {
             var fouler = type is ShotType.Rim or ShotType.Post && _random.NextDouble() < 0.4
@@ -882,13 +907,14 @@ public sealed partial class MatchSimulation
             {
                 var blocker = Pick(def.OnCourt.ToList(), r => Math.Pow(r.A.Block, 2) * (r.Player.HeightCm / 200.0));
                 blocker.Line.Blocks++;
-                Emit(MatchEventKind.FieldGoalMissed, off.Side, shooter.Player.Id, blocker.Player.Id, 0, $"{blocker.Name} blocks {shooter.Name} {what}.", missed);
+                Emit(MatchEventKind.FieldGoalMissed, off.Side, shooter.Player.Id, blocker.Player.Id, 0, Say($"{blocker.Name} blocks {shooter.Name} {what}.", $"{blocker.Name} rejects {shooter.Name} {what}!", $"{blocker.Name} swats away the attempt by {shooter.Name} {what}."), missed);
             }
             else
             {
-                Emit(MatchEventKind.FieldGoalMissed, off.Side, shooter.Player.Id, null, 0, $"{shooter.Name} misses {what}.", missed);
+                Emit(MatchEventKind.FieldGoalMissed, off.Side, shooter.Player.Id, null, 0, MissedText(shooter, what, type), missed);
             }
 
+            Streak(off, shooter, made: false);
             return;
         }
 
@@ -926,8 +952,10 @@ public sealed partial class MatchSimulation
         var record = Record(shot, made: true, passer is not null, blocked: false);
         shooter.Line.AddShot(record);
         AddPoints(off, points);
-        var text = $"{shooter.Name} scores {what}" + (passer is null ? string.Empty : $" (assist {passer.Name})") + (andOne ? ", and one!" : ".");
+        var text = MadeText(shooter, passer, what, type, andOne, answered: shooter.Line.Streak <= -2);
         Emit(MatchEventKind.FieldGoalMade, off.Side, shooter.Player.Id, passer?.Player.Id, points, text, record);
+        Streak(off, shooter, made: true);
+        React(off, shooter, points);
     }
 
     private ShotRecord Record(ShotContext shot, bool made, bool assisted, bool blocked) =>
@@ -945,6 +973,7 @@ public sealed partial class MatchSimulation
                 shooter.Line.FreeThrowMade++;
                 AddPoints(off, 1);
                 Emit(MatchEventKind.FreeThrowMade, off.Side, shooter.Player.Id, null, 1, $"{shooter.Name} makes free throw {i} of {count}.");
+                React(off, shooter, 1);
                 missedLast = false;
             }
             else
@@ -980,13 +1009,13 @@ public sealed partial class MatchSimulation
         {
             var rebounder = Pick(offCourt, r => Math.Pow(Math.Max(5, Board(r, true) + (r.T.CrashOffensiveGlass * 0.2)), 2) * RoleBoard(r) * PositionBoard(off, r, zone, shooter));
             rebounder.Line.OffensiveRebounds++;
-            Emit(MatchEventKind.OffensiveRebound, off.Side, rebounder.Player.Id, null, 0, $"Offensive rebound {rebounder.Name}.");
+            Emit(MatchEventKind.OffensiveRebound, off.Side, rebounder.Player.Id, null, 0, Say($"Offensive rebound {rebounder.Name}.", $"{rebounder.Name} crashes the glass for the offensive board.", $"{rebounder.Name} keeps it alive with an offensive rebound."));
             return ShotOutcome.OffensiveRebound;
         }
 
         var grabber = Pick(defCourt, r => Math.Pow(Math.Max(5, Board(r, false)), 2) * RoleBoard(r) * PositionBoard(def, r, zone, null));
         grabber.Line.DefensiveRebounds++;
-        Emit(MatchEventKind.DefensiveRebound, def.Side, grabber.Player.Id, null, 0, $"{grabber.Name} grabs the defensive rebound.");
+        Emit(MatchEventKind.DefensiveRebound, def.Side, grabber.Player.Id, null, 0, Say($"{grabber.Name} grabs the defensive rebound.", $"{grabber.Name} secures the board.", $"{grabber.Name} cleans the glass.", $"Rebound {grabber.Name}."));
         _possession = def.Side;
         var longRebound = zone is { } z ? (ShotZones.IsThree(z) ? 0.03 : ShotZones.IsInside(z) ? -0.01 : 0) : 0;
         Transition(def, TacticalModel.FastBreakAfterRebound(def.Tactics, off.Tactics) + SpeedEdge(def, off) + longRebound);
@@ -997,6 +1026,7 @@ public sealed partial class MatchSimulation
     {
         team.Score += points;
         team.Run += points;
+        Swing(team, points);
         var other = Get(team.Side.Other());
         other.Run = 0;
         if (team.Side == _possession)
@@ -1021,7 +1051,9 @@ public sealed partial class MatchSimulation
         fouler.Line.PersonalFouls++;
         team.PeriodFouls++;
         Emit(MatchEventKind.Foul, team.Side, fouler.Player.Id, fouled?.Player.Id, 0,
-            fouled is null ? $"Foul on {fouler.Name} ({fouler.Line.PersonalFouls})." : $"Foul on {fouler.Name} ({fouler.Line.PersonalFouls}), {fouled.Name} fouled.");
+            fouled is null
+                ? $"Foul on {fouler.Name} ({fouler.Line.PersonalFouls})."
+                : Say($"Foul on {fouler.Name} ({fouler.Line.PersonalFouls}), {fouled.Name} fouled.", $"{fouler.Name} fouls {fouled.Name} ({fouler.Line.PersonalFouls} PF).", $"{fouler.Name} gets a hand on {fouled.Name}: foul number {fouler.Line.PersonalFouls}."));
         if (fouler.Line.PersonalFouls >= _rules.FoulOutLimit)
         {
             fouler.Line.FouledOut = true;
@@ -1044,6 +1076,7 @@ public sealed partial class MatchSimulation
         team.LastTimeout = _elapsed;
         team.AfterTimeout = true;
         Get(team.Side.Other()).Run = 0;
+        BreakMomentum(team);
         foreach (var runner in team.OnCourt)
         {
             runner.Energy += 4;
@@ -1058,6 +1091,7 @@ public sealed partial class MatchSimulation
         if (_periodRunning && team.TimeoutsLeft > 0 && Get(team.Side.Other()).Run >= StaffRules.TimeoutRun(team.Sheet.Coach.TacticalKnowledge) && _elapsed - team.LastTimeout >= 180)
         {
             Timeout(team);
+            AutoTalk(team);
             if (team.Tactics.Situations.CoachAdjusts)
             {
                 Review(team);

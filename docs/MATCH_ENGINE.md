@@ -389,3 +389,66 @@ have a run of big games or a whole season above his level. The make-probability 
 on top. `MatchSetup.UsePlayerForm = false` makes players play exactly at their ratings, for experiments that measure
 one tactical setting (`TacticalEngineTests`). Measured (`Player_form_makes_individual_games_less_predictable`, 200
 games, quality 60): per-starter standard deviation of points per game 5.2 without form, 5.8 with it.
+
+## 12. Match drama (`MatchSimulation.Drama.cs`)
+Storylines that make a live match feel coached. Everything here is deterministic from the seed; commentary wording
+uses a second random generator (`_voice`), so the words never change what happens on court.
+
+### 12.1 Momentum and the crowd
+`Momentum` runs −1 … +1 (positive = home). Each score moves it 0.06 per point towards the scorer; every possession
+multiplies it by 0.93, a period break halves it. A timeout called by the side it runs against multiplies it by 0.4.
+The offense's make chance moves by 0.03 × its momentum. A home run of 10–0 (not at a neutral venue) sets the
+**crowd on fire**: + 0.015 on home shots until the visitors score or call a timeout. Runs of ten are called in the
+commentary ("silence the crowd" for the visitors).
+
+### 12.2 Clutch time and the clutch call
+`IsClutchTime`: fourth quarter or overtime, two minutes or less, margin within five. It is announced once
+("Clutch time: …"); the match centre slows the court to 0.5×. A managed side can set a **clutch call**
+(`SetClutchCall`): a go-to player, who takes the shot 80 % of the time when on court, and a play:
+
+| Play | Effect |
+|---|---|
+| Coach's choice | the usual offense |
+| Isolation | no pick and roll; + 0.0005 × (ball handling + isolation tendency − 120) on the make chance |
+| Pick and roll | always a pick and roll |
+| Corner three | a three from either corner |
+
+The call applies to half-court possessions only and the go-to player never passes up the shot. The engine's own
+clutch model (§9, the last five minutes) still applies underneath.
+
+### 12.3 Hot and cold shooters
+`PlayerLine.Streak` counts field goals in a row (made positive, missed negative). Three makes make a player **hot**
+(+ 0.03 make chance, shot share × 1.3), four misses **cold** (− 0.02, × 0.8). Both are called out in the commentary;
+the box score shows 🔥 / ❄.
+
+### 12.4 Team talks
+After its own timeout or between periods a side may give one talk (`GiveTeamTalk`); it lasts the side's next 8
+possessions. Its power is 0.4 + 0.8 × the mean of leadership and concentration on court (/100), moved by the score,
+clamped 0.3–1.5:
+
+| Talk | Score factor | Effect (× power) |
+|---|---|---|
+| Push the pace | trailing × 1.15, up 10+ × 0.7 | possessions − 15 %, fast-break chance + 0.08, make − 0.005 |
+| Lock down a player | mean defence on court / 60 | target's make − 0.05, shot share × (1 − 0.4), others + 0.01 |
+| Stay calm | within 5 or ahead × 1.15, down 10+ × 0.6 | turnovers − 25 %, cold streaks reset, + 0.01 make in clutch |
+| Get angry | down 6+ × 1.3, up 6+ × 0.5 | forced turnovers + 25 %, shooting fouls + 20 %, make + 0.01 |
+
+The reaction is reported ("fired up" from 1.05, "falls flat" under 0.7) and kept in the tactical notes. The engine's
+coach talks in its own timeouts: lock down a hot shooter, else get angry when down 6+, stay calm when ahead, push the
+pace otherwise.
+
+### 12.5 Game rating and player of the game
+`GameRating.Of(box)`: 5.5 + (game score − 0.2 × minutes) / 5 + plus-minus / 25, clamped 1–10 (Hollinger game score
+= PTS + 0.4 FGM − 0.7 FGA − 0.4 missed FT + 0.7 OREB + 0.3 DREB + STL + 0.7 AST + 0.7 BLK − 0.4 PF − TOV).
+The player of the game has the best rating, with + 0.5 for the winners.
+
+### 12.6 Pre-game outlook
+`MatchOutlook.Of`: each side's strength is the mean overall of its core rotation (starters weigh double) plus half
+the form trend, + 4 × chemistry; the home side gets + 2 (not at a neutral venue). Home win chance =
+1 / (1 + e^(−gap / 3.5)); decimal odds = 0.94 / chance. The key player is the best core player by the same measure.
+The preview also lists injury news (players out or day-to-day).
+
+### 12.7 Commentary
+Shot lines vary their verbs, assists and add callbacks ("bouncing back from earlier misses"); highlights call
+milestones (20/30/40 points), lead changes (from the second quarter), ties (from the fourth), two minutes without a
+score, runs, streaks, team talks and clutch time (`MatchEventKind.Highlight`).

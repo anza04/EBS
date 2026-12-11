@@ -51,11 +51,14 @@ public sealed record SheetRow(string Player, string Position, string Role, int O
 public sealed record EventRow(string Time, string Score, string Team, string Text);
 
 /// <summary>One box-score line (live or stored). Energy and plus-minus are known during a live match only.</summary>
-public sealed record BoxRow(string Player, bool OnCourt, BoxScore Box, int? PlusMinus, double? Energy, bool FouledOut, string? FaceUrl = null)
+public sealed record BoxRow(string Player, bool OnCourt, BoxScore Box, int? PlusMinus, double? Energy, bool FouledOut, string? FaceUrl = null, int Streak = 0)
 {
     public string FaceInitials => PlayerFaceText.Initials(Player);
 
-    public string Name => (OnCourt ? "● " : string.Empty) + Player + (FouledOut ? " (5 PF)" : string.Empty);
+    /// <summary>On-court marker, then 🔥 for a hot shooter or ❄ for a cold one (docs/MATCH_ENGINE.md §12.3).</summary>
+    public string Name => (OnCourt ? "● " : string.Empty)
+        + (Streak >= MatchSimulation.HotStreak ? "🔥 " : Streak <= -MatchSimulation.ColdStreak ? "❄ " : string.Empty)
+        + Player + (FouledOut ? " (5 PF)" : string.Empty);
 
     public int Minutes => Box.Minutes;
 
@@ -80,6 +83,19 @@ public sealed record BoxRow(string Player, bool OnCourt, BoxScore Box, int? Plus
     public int Fouls => Box.PersonalFouls;
 
     public string PlusMinusText => PlusMinus is { } pm ? pm.ToString("+0;-0;0", CultureInfo.InvariantCulture) : "—";
+
+    /// <summary>Game rating 1–10 (docs/MATCH_ENGINE.md §12.5), live or stored; null for a player who did not play.</summary>
+    public double? Rating => GameRating.Of(Box);
+
+    public string RatingText => Rating is { } r ? r.ToString("0.0", CultureInfo.InvariantCulture) : "—";
+
+    /// <summary>"high" (8+), "low" (under 5) or "mid", for the box score's colours.</summary>
+    public string RatingBand => Rating switch
+    {
+        >= 8 => "high",
+        < 5 => "low",
+        _ => "mid",
+    };
 
     public string EnergyText => Energy is { } e ? $"{e:0}" : "—";
 }
@@ -356,12 +372,15 @@ public sealed partial class MatchCenterViewModel : ObservableObject
     /// <summary>Shows the stored report of a played fixture, or the preview of an unplayed one.</summary>
     public async Task ShowSelectedAsync()
     {
+        ClearMomentum();
         _preview = null;
+        ClearPreviewCard();
         _tracker = null;
         Court.Clear();
         Message = null;
         IsError = false;
         Report = [];
+        PlayerOfGame = null;
         PlayByPlay = [];
         HomeBox = AwayBox = [];
         TeamStats = [];
@@ -392,6 +411,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
             AwaySheet = Sheet(_preview.Away);
             HomeTactics = TacticsText(_preview.Home.Tactics);
             AwayTactics = TacticsText(_preview.Away.Tactics);
+            FillPreviewCard(_preview);
             return null;
         });
     }
@@ -415,6 +435,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
         TeamStats = Compare(report.HomeStatistics, report.AwayStatistics);
         Analyse([.. report.HomeLines.Select(l => (l.Player, l.BoxScore))], [.. report.AwayLines.Select(l => (l.Player, l.BoxScore))], null, null);
         Report = ReportLines(HomeName, AwayName, m.HomeScore, m.AwayScore, m.Overtimes, report.HomeLines.Select(l => (l.Player, l.BoxScore)), report.AwayLines.Select(l => (l.Player, l.BoxScore)), notes: report.TacticalNotes);
+        UpdatePlayerOfGame(report);
         HomeInfo = AwayInfo = string.Empty;
     }
 
@@ -639,7 +660,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
             e.Time,
             $"{e.HomeScore}–{e.AwayScore}",
             e.Side switch { TeamSide.Home => HomeName, TeamSide.Away => AwayName, _ => string.Empty },
-            e.Text))];
+            e.Kind == MatchEventKind.Highlight ? $"★ {e.Text}" : e.Text))];
         if (_tracker is not null)
         {
             Court.Enqueue(_tracker.Update(sim.Events));
@@ -673,11 +694,16 @@ public sealed partial class MatchCenterViewModel : ObservableObject
         {
             OnCourt = Bench = [];
         }
+
+        UpdatePlayerOfGame(sim);
+        UpdateMomentum(sim);
+        UpdateTalks(sim);
+        UpdateClutch(sim);
     }
 
     private static IReadOnlyList<BoxRow> Box(IReadOnlyList<PlayerLine> lines) =>
         [.. lines.OrderByDescending(l => l.IsStarter).ThenByDescending(l => l.SecondsPlayed)
-            .Select(l => new BoxRow(l.Player.FullName, l.IsOnCourt, l.ToBoxScore(), l.PlusMinus, l.Energy, l.FouledOut, l.Player.FaceUrl))];
+            .Select(l => new BoxRow(l.Player.FullName, l.IsOnCourt, l.ToBoxScore(), l.PlusMinus, l.Energy, l.FouledOut, l.Player.FaceUrl, l.Streak))];
 
     private static IReadOnlyList<SheetRow> Sheet(TeamSheet sheet) =>
         [.. sheet.Players.OrderBy(p => p.StartingPosition is null).ThenBy(p => p.StartingPosition).ThenBy(p => p.Priority)

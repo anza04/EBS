@@ -6,6 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Match drama (docs/MATCH_ENGINE.md §12): momentum meter and the home crowd (timeouts break a run), clutch time
+  with an auto-slowed court and a clutch call (go-to player and play), hot and cold shooters, team talks after a
+  timeout or between quarters (push the pace, lock down a player, stay calm, get angry), live 1–10 player ratings
+  in the box score, player of the game in the report, richer commentary (varied wording, callbacks, runs, lead
+  changes, milestones) and a pre-game card (key matchup with faces and form, favourite and odds, injury news).
 - Player face images (docs/PLAYER_MODEL.md "Face image"): `Player.FaceUrl` (absolute http, https or file URL,
   ≤ 500 characters; migration `PlayerFaces`), import/export field `faceUrl`, editable in Editor → Players with a
   preview. The player profile shows the face; a missing URL, an unreachable address or a file that is not an image

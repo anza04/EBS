@@ -247,7 +247,7 @@ public sealed partial class MatchSimulation
     /// <summary>Sets the next possession's transition: fast break with the given chance, else maybe a secondary break.</summary>
     private void Transition(Team running, double fastBreakChance)
     {
-        _nextFastBreak = _random.NextDouble() < Math.Clamp(fastBreakChance, 0, 0.9);
+        _nextFastBreak = _random.NextDouble() < Math.Clamp(fastBreakChance + TalkFastBreak(running), 0, 0.9);
         _nextSecondary = !_nextFastBreak && _random.NextDouble() < SecondaryBreakChance(running);
     }
 

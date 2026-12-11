@@ -86,6 +86,28 @@ public sealed class MatchServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_preview_has_the_outlook_and_injury_news()
+    {
+        var injured = new Player(PlayerId.New(), "Hurt", "Player", new DateOnly(1998, 1, 1), _world.Italy.Id, 200, 95, Position.Center, PlayerAttributes.Uniform(70));
+        injured.UpdateCondition(80, 60, InjuryStatus.Injured, new DateOnly(2026, 12, 20));
+        await _db.WriteAsync(s =>
+        {
+            s.Repo<Player, PlayerId>().Add(injured);
+            s.Repo<Contract, ContractId>().Add(Contract.ForPlayer(ContractId.New(), _world.AwayClub.Id, injured.Id, SampleWorld.SeasonStart, SampleWorld.SeasonStart.AddYears(2), 100_000));
+        });
+
+        var preview = (await Matches.GetPreviewAsync(_fixture.Id))!;
+
+        var outlook = Assert.IsType<MatchOutlook>(preview.Outlook);
+        Assert.InRange(outlook.HomeWinChance, 0.01, 0.99);
+        Assert.NotNull(outlook.HomeStar);
+        Assert.NotNull(outlook.AwayStar);
+        Assert.DoesNotContain(preview.Home.Players, p => p.Player.Id == injured.Id); // the fixture's home club is the away club
+        Assert.Contains(preview.HomeNews, n => n.StartsWith(injured.FullName, StringComparison.Ordinal) && n.Contains("is out", StringComparison.Ordinal));
+        Assert.Empty(preview.AwayNews);
+    }
+
+    [Fact]
     public async Task A_clubs_season_statistics_hold_its_players_box_scores()
     {
         var club = _world.HomeClub.Id;

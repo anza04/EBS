@@ -51,6 +51,7 @@ public sealed partial class MatchSimulation
         Mode = Guard.Defined(mode, "Simulation mode");
         calculator ??= PlayerRatingCalculator.Default;
         _random = new Random(setup.Seed);
+        _voice = new Random(unchecked((setup.Seed * 397) ^ 0x2F6B));
         _home = new Team(TeamSide.Home, setup.Home, calculator, _random, setup.Date, setup.UsePlayerForm);
         _away = new Team(TeamSide.Away, setup.Away, calculator, _random, setup.Date, setup.UsePlayerForm);
         Period = 1;
