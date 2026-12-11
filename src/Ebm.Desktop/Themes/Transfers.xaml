@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:tr="clr-namespace:Ebm.Desktop.ViewModels.Transfers">
+                    xmlns:tr="clr-namespace:Ebm.Desktop.ViewModels.Transfers"
+                    xmlns:ctl="clr-namespace:Ebm.Desktop.Controls">
   <!-- Transfer market screen (Step 08). Uses the tokens from Shell.xaml, the styles from Editor.xaml and Players.Lines from Players.xaml. -->
 
   <BooleanToVisibilityConverter x:Key="Transfers.Visible" />
@@ -43,8 +44,15 @@
             <Button Content="Search" Command="{Binding SearchCommand}" Style="{StaticResource Button.Primary}" IsDefault="True" Margin="0,0,8,6" />
             <Button Content="Clear" Command="{Binding ClearFiltersCommand}" Style="{StaticResource Button.Secondary}" Margin="0,0,0,6" />
           </WrapPanel>
-          <DataGrid Grid.Row="2" ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedPlayer}" Style="{StaticResource Editor.Grid}">
+          <DataGrid Grid.Row="2" ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedPlayer}" Style="{StaticResource Editor.Grid}" RowHeight="48">
             <DataGrid.Columns>
+              <DataGridTemplateColumn Width="47" CanUserResize="False" CanUserSort="False">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <ctl:PlayerFace Url="{Binding FaceUrl}" Initials="{Binding FaceInitials}" Width="33" Height="44" CornerRadius="4" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="*" MinWidth="130" />
               <DataGridTextColumn Header="Pos" Binding="{Binding Position}" Width="103" />
               <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="48" />

@@ -107,6 +107,9 @@ public sealed record ContractLine(
     public bool IsUpcoming => Contract.IsUpcomingOn(Date);
 
     /// <summary>"Running", "Starts yyyy-MM-dd", "On loan", "Expired", "Terminated", "Transferred" or "Renewed".</summary>
+    /// <summary>The player's face image URL, if any (docs/PLAYER_MODEL.md "Face image").</summary>
+    public string? FaceUrl { get; init; }
+
     public string StatusText => IsUpcoming ? $"Starts {Contract.StartDate:yyyy-MM-dd}" : IsRunning && Status == ContractStatus.Active ? "Running" : PlayerCatalog.DisplayName(Status);
 }
 

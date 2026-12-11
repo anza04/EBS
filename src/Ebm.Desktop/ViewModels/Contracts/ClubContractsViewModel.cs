@@ -55,6 +55,10 @@ public sealed record ContractRowView(ContractLine Line)
 
     public string Player => Line.Player;
 
+    public string? FaceUrl => Line.FaceUrl;
+
+    public string FaceInitials => PlayerFaceText.Initials(Line.Player);
+
     public string Club => Line.Club;
 
     public string Status => Line.StatusText;

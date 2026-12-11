@@ -7,12 +7,12 @@
   <BooleanToVisibilityConverter x:Key="Matches.Visible" />
 
   <DataTemplate x:Key="Matches.Box">
-    <DataGrid ItemsSource="{Binding}" Style="{StaticResource Editor.Grid}" RowHeight="22" FontSize="12">
+    <DataGrid ItemsSource="{Binding}" Style="{StaticResource Editor.Grid}" RowHeight="36" FontSize="12">
       <DataGrid.Columns>
-        <DataGridTemplateColumn Width="28" CanUserResize="False" CanUserSort="False">
+        <DataGridTemplateColumn Width="37" CanUserResize="False" CanUserSort="False">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
-              <ctl:PlayerFace Url="{Binding FaceUrl}" Initials="{Binding FaceInitials}" Width="15" Height="20" CornerRadius="2" />
+              <ctl:PlayerFace Url="{Binding FaceUrl}" Initials="{Binding FaceInitials}" Width="24" Height="32" CornerRadius="3" />
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>

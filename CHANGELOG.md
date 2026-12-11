@@ -16,7 +16,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Real leagues dataset: player faces shipped as images in `data/real-leagues/player_faces` (RealGM refuses
   hotlinked photos), unpacked by the generator's `--faces` option from the photo exports; `faceUrl` may now be a path
   inside the game's data folder. All eight export parts: 1,402 players with a face.
-- Player faces also on the squad, tactics (player roles) and match box-score grids (live and stored reports).
+- Player faces also on the squad, tactics (player roles), transfer market (search results), club contracts (current
+  contracts) and match box-score grids (live and stored reports), shown whole in 3:4 frames (33×44; box scores 24×32).
 
 ## [1.0.1] — 2026-11-23
 

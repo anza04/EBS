@@ -90,12 +90,12 @@
 
         <DockPanel Grid.Column="2" Margin="12,0,0,0">
           <TextBlock DockPanel.Dock="Top" Text="Player roles (saved with the tactic)" Style="{StaticResource Text.Title}" Margin="0,0,0,6" />
-          <DataGrid ItemsSource="{Binding Assignments}" Style="{StaticResource Editor.Grid}" IsReadOnly="False" CanUserAddRows="False">
+          <DataGrid ItemsSource="{Binding Assignments}" Style="{StaticResource Editor.Grid}" IsReadOnly="False" CanUserAddRows="False" RowHeight="48">
             <DataGrid.Columns>
-              <DataGridTemplateColumn Width="35" CanUserResize="False" CanUserSort="False">
+              <DataGridTemplateColumn Width="47" CanUserResize="False" CanUserSort="False">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
-                    <ctl:PlayerFace Url="{Binding FaceUrl}" Initials="{Binding FaceInitials}" Width="21" Height="28" CornerRadius="3" />
+                    <ctl:PlayerFace Url="{Binding FaceUrl}" Initials="{Binding FaceInitials}" Width="33" Height="44" CornerRadius="4" />
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>

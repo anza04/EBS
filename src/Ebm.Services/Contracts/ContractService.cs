@@ -49,8 +49,10 @@ internal sealed class ContractService : IContractService
 
         var contracts = await data.Contracts.ListAsync(c => c.ClubId == clubId && c.PlayerId != null, cancellationToken).ConfigureAwait(false);
         var playerIds = contracts.Select(c => c.PlayerId!.Value).Distinct().ToList();
-        var names = (await data.Players.ListAsync(p => playerIds.Contains(p.Id), cancellationToken).ConfigureAwait(false)).ToDictionary(p => p.Id, p => p.FullName);
-        var lines = contracts.Select(c => data.Line(c, names.GetValueOrDefault(c.PlayerId!.Value) ?? string.Empty, club.Name)).ToList();
+        var players = (await data.Players.ListAsync(p => playerIds.Contains(p.Id), cancellationToken).ConfigureAwait(false)).ToDictionary(p => p.Id);
+        var lines = contracts.Select(c => players.GetValueOrDefault(c.PlayerId!.Value) is { } p
+            ? data.Line(c, p.FullName, club.Name) with { FaceUrl = p.FaceUrl }
+            : data.Line(c, string.Empty, club.Name)).ToList();
         var current = lines.Where(l => l.IsRunning || l.IsUpcoming).ToList();
         return new ClubContracts(
             club,
@@ -80,7 +82,7 @@ internal sealed class ContractService : IContractService
 
         var clubs = (await data.Clubs.ListAsync(c => clubIds.Contains(c.Id), cancellationToken).ConfigureAwait(false)).ToDictionary(c => c.Id, c => c.Name);
         var lines = contracts
-            .Select(c => data.Line(c, player.FullName, clubs.GetValueOrDefault(c.ClubId) ?? string.Empty))
+            .Select(c => data.Line(c, player.FullName, clubs.GetValueOrDefault(c.ClubId) ?? string.Empty) with { FaceUrl = player.FaceUrl })
             .OrderByDescending(l => l.Contract.StartDate)
             .ToList();
         var running = lines.Where(l => l.IsRunning).OrderByDescending(l => l.Contract.StartDate).FirstOrDefault();

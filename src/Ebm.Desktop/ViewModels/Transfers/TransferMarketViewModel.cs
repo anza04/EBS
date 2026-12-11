@@ -23,6 +23,10 @@ public sealed record MarketRow(MarketPlayer Market)
 
     public string Name => $"{Player.LastName}, {Player.FirstName}";
 
+    public string? FaceUrl => Player.FaceUrl;
+
+    public string FaceInitials => PlayerFaceText.Initials(Player.FirstName, Player.LastName);
+
     public string Position => PlayerCatalog.DisplayName(Player.Position);
 
     public int Age => Market.Age;
