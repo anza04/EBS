@@ -45,12 +45,17 @@ public sealed class PlayerFace : Border
 
     private readonly Image _photo = new() { Stretch = Stretch.Uniform };
 
+    static PlayerFace()
+    {
+        // Defaults, not local values: a size set in XAML inside a template ranks below a local value set here.
+        WidthProperty.OverrideMetadata(typeof(PlayerFace), new FrameworkPropertyMetadata(72.0));
+        HeightProperty.OverrideMetadata(typeof(PlayerFace), new FrameworkPropertyMetadata(96.0));
+        CornerRadiusProperty.OverrideMetadata(typeof(PlayerFace), new FrameworkPropertyMetadata(new CornerRadius(6)));
+        BackgroundProperty.OverrideMetadata(typeof(PlayerFace), new FrameworkPropertyMetadata(PlaceholderBrush));
+    }
+
     public PlayerFace()
     {
-        Width = 72;
-        Height = 96;
-        CornerRadius = new CornerRadius(6);
-        Background = PlaceholderBrush;
         var content = new Grid();
         content.Children.Add(_photo);
         content.Children.Add(_placeholder);
