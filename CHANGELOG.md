@@ -13,6 +13,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Player form (docs/MATCH_ENGINE.md §11): players play above or below their ratings by season (with occasional
   breakout seasons), by hot and cold streaks of a few weeks and by game (big nights and off nights); inconsistent and
   young players swing more. Shown on the player profile.
+- Real leagues dataset: face image URLs from the RealGM export's *Photo URL* (1,419 of 2,598 players); the
+  generator compacts the column into `build/player-stats/europe-profiles.csv`.
 - Player faces also on the squad, tactics (player roles) and match box-score grids (live and stored reports).
 
 ## [1.0.1] — 2026-11-23

@@ -203,7 +203,7 @@ def profile(raw, season_age):
     return {"url": raw["RealGM URL"], "team": raw["Current Team"], "firstName": first, "lastName": last, "dateOfBirth": birth,
             "nationality": codes[0], "secondNationality": next((c for c in codes[1:] if c != codes[0]), ""),
             "heightCm": max(150, min(250, height)), "weightKg": max(50, min(200, weight)), "position": pos, "secondaryPositions": second,
-            "dataStatus": "Estimated" if estimated else "Verified", "source": source}
+            "dataStatus": "Estimated" if estimated else "Verified", "source": source, "faceUrl": raw.get("Photo URL", "")}
 
 
 def tenure(seasons, team):
@@ -240,7 +240,7 @@ def player_row(p, rating):
     age = 2026 - int(p["dateOfBirth"][:4])
     row["experience"] = min(100, max(1, 5 + (age - 18) * 4 + rating["level"] // 5))
     row.update(reputation=rating["reputation"], potential=rating["potential"], dataStatus=p["dataStatus"],
-               attributesStatus="Estimated", source=p["source"], secondaryPositions=p["secondaryPositions"])
+               attributesStatus="Estimated", source=p["source"], secondaryPositions=p["secondaryPositions"], faceUrl=p["faceUrl"])
     return row
 
 
@@ -278,7 +278,7 @@ def main():
         for real in roster["players"]:
             curated[(player_ratings.normalise(f"{real['firstName']} {real['lastName']}"), int(real["dateOfBirth"][:4]))] = real
     lba_teams = set(CLUBS["Lega Basket Serie A"])
-    profiles, skipped, calibration = [], [], {}
+    profiles, skipped, calibration, curated_faces = [], [], {}, {}
     for raw in realgm_ratings.read_profiles():
         p = profile(raw, ages.get(raw["RealGM URL"]))
         if p is None:
@@ -291,6 +291,7 @@ def main():
         if match is not None:
             key = (match["firstName"], match["lastName"], match["dateOfBirth"])
             calibration[p["url"]] = eu.STAT_RATINGS.get(key, match)["level"]
+            curated_faces[key] = p["faceUrl"]
             continue  # the curated record is used
         club = team_clubs.get(p["team"]) if p["team"] not in lba_teams else None
         p["club"] = club
@@ -387,6 +388,9 @@ def main():
                               "dataStatus": "Generated", "source": ""})
             generated += 1
 
+    # Face images: the RealGM photo, also for the curated Serie A players matched to a RealGM profile.
+    for p in players:
+        p["faceUrl"] = p.get("faceUrl") or curated_faces.get((p["firstName"], p["lastName"], p["dateOfBirth"]), "")
     assert len({p["id"] for p in players}) == len(players), "duplicate player"
     codes = {c["country"] for c in data["clubs"]} | {p["nationality"] for p in players} | {p["secondNationality"] for p in players} - {""}
     data["countries"] = [{"code": code, "name": COUNTRY_NAMES.get(code) or next(n for n, (c, _) in NATIONS.items() if c == code),

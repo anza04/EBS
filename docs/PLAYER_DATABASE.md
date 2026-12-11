@@ -165,6 +165,9 @@ new game (not with the samples). Tests: `RealLeaguesDatasetTests`, and the slow 
   nationality is the first listed one, the second a further citizenship. RealGM's G, F, GF and FC positions are split
   by height (with a secondary position). Left out: players without nationality or any age, and people over 40
   without a season since 2024-25 (staff listed at a club).
+* **Faces.** `faceUrl` is the export's *Photo URL* (RealGM profile photo): 1,419 of 2,598 players, including the 143
+  curated Serie A players matched to a RealGM profile. The others, and any photo that cannot be loaded, show the
+  placeholder (docs/PLAYER_MODEL.md "Face image").
 * **Ratings.** As *Stat-based ratings* (§1.1), over the whole population: the composite score is scaled so the Serie A
   players with curated ratings keep their mean and spread, so these leagues share the curated scale. Small
   samples are blended toward the mean of the player's division (free agents: the 25th percentile). Strength, speed and

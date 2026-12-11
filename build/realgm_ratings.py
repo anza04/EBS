@@ -22,7 +22,7 @@ import player_ratings as pr
 
 FOLDER = Path(__file__).resolve().parent / "player-stats"
 PROFILES_FILE, STATS_FILE = FOLDER / "europe-profiles.csv", FOLDER / "europe-stats.csv"
-PROFILE_COLUMNS = ["Player", "Position", "Birth Date", "Age", "Height (cm)", "Weight (kg)", "Current Team", "Nationality", "RealGM URL"]
+PROFILE_COLUMNS = ["Player", "Position", "Birth Date", "Age", "Height (cm)", "Weight (kg)", "Current Team", "Nationality", "RealGM URL", "Photo URL"]
 STAT_COLUMNS = ["GP", "GS", "MIN", "PTS", "FGM", "FGA", "FG%", "3PM", "3PA", "3P%", "FTM", "FTA", "FT%",
                 "OFF", "DEF", "TRB", "AST", "STL", "BLK", "TOV", "PF"]
 # Leagues of the new file missing from player_ratings.STRENGTH (relative to Lega A).
@@ -38,7 +38,7 @@ def compact(source):
     with open(source, encoding="utf-8-sig", newline="") as f:
         for r in csv.DictReader(f):
             url = r["RealGM URL"]
-            profiles.setdefault(url, {k: r[k] for k in PROFILE_COLUMNS})
+            profiles.setdefault(url, {k: r.get(k, "") for k in PROFILE_COLUMNS})  # older exports have no Photo URL
             international = r["Category"] == "International Season Stats"
             if r["GP"] not in ("", "-") and (international or r["Category"] in pr.CATEGORY_LEAGUE):
                 stats.append([url, r["Category"], r["Season"][:7], r["Age (season)"], r["Team"], r["League"]] + [r[k] for k in STAT_COLUMNS])
