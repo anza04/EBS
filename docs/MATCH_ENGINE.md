@@ -452,3 +452,28 @@ The preview also lists injury news (players out or day-to-day).
 Shot lines vary their verbs, assists and add callbacks ("bouncing back from earlier misses"); highlights call
 milestones (20/30/40 points), lead changes (from the second quarter), ties (from the fourth), two minutes without a
 score, runs, streaks, team talks and clutch time (`MatchEventKind.Highlight`).
+
+### 12.8 Decision points (`MatchSimulation.Decisions.cs`)
+In live mode the managed side is asked what to do at key moments, before the next possession (dead ball).
+`PendingDecision(side)` gives the first open one, in this order; each moment is asked once (`Decide` answers it,
+`DismissDecision` lets it pass). Asking draws nothing from the match's random generator, so a match where every moment
+passes plays exactly as one without asking.
+
+| Moment | When | Options and effects |
+|---|---|---|
+| Last possession | Q4/OT, own ball (not a fast break), ≤ 24 s left, trailing by 1–3 or tied | Isolation, pick and roll, drive and kick (corner three), attack the rim (`ClutchPlay.DrawFoul`: a rim shot with ×1.8 shooting fouls) for the go-to player or the best fit on court; sets the clutch call and calls a timeout if one is left (after-timeout edge). *Play on*: no change |
+| Up three | Q4/OT, their ball, leading by 3, ≤ 10 s | Foul before the three / defend the line (`FoulUpThree`) |
+| Stop the clock | Q4/OT, their ball, trailing by 3–8 with ≤ 60 s or by 1–2 with ≤ 24 s (once per period) | Foul / play it straight (`FoulWhenTrailing`) |
+| Foul trouble | A player on court reaches Q1–Q3: period + 1 fouls; Q4/OT: one from fouling out | Sit him (best bench player at the slot), keep him in playing careful (fouls ×0.7, +0.02 make for his man), keep him in. A kept player is not rested for fouls by automatic substitutions until his next foul |
+| Opponent run | 8–0 or more | Timeout (if left); a surprise change of defense (man-based ↔ 2-3 zone; −0.025 make chance for the opponent's next 3 possessions); let it ride (on-court leadership and concentration ≥ 60: momentum halved; else nothing) |
+
+The match center shows the card once the court has finished the play; watch mode waits for the answer, and moving on
+without one lets the moment pass.
+
+### 12.9 Stakes
+`MatchStakes.Of` reads what a game means (at most three, in this order): play-in (win or go home), playoff series
+state (tied, closeout/elimination, deciding game; from `PlayoffRules.BestOf`), cup knockout or second-leg aggregate,
+city derby (same `Club.City`), first against second, the playoff race (within one win of the last playoff or play-in
+place, either side of it), revenge (last meeting this season lost by 12+), and streaks of four wins or losses. Each
+stake has a headline for the pre-game card and a reminder that the commentary calls at the start of the fourth
+quarter (first stake) and when clutch time begins (second). Instant simulations skip it.

@@ -27,4 +27,7 @@ public enum ClutchPlay
     PickAndRoll,
 
     CornerThree,
+
+    /// <summary>Attack the rim hunting the foul: a drive with far more shooting fouls drawn.</summary>
+    DrawFoul,
 }

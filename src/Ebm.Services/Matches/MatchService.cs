@@ -22,6 +22,7 @@ internal sealed class MatchService(
     IClubService clubs,
     ITacticsService tactics,
     IChemistryService chemistry,
+    ICompetitionService competitions,
     PlayerRatingCalculator calculator) : IMatchService
 {
     public async Task<IReadOnlyList<CompetitionSeason>> GetCompetitionSeasonsAsync(CancellationToken cancellationToken = default)
@@ -55,7 +56,10 @@ internal sealed class MatchService(
         ];
     }
 
-    public async Task<MatchPreview?> GetPreviewAsync(FixtureId fixtureId, CancellationToken cancellationToken = default)
+    public Task<MatchPreview?> GetPreviewAsync(FixtureId fixtureId, CancellationToken cancellationToken = default) =>
+        PreviewAsync(fixtureId, withStakes: true, cancellationToken);
+
+    private async Task<MatchPreview?> PreviewAsync(FixtureId fixtureId, bool withStakes, CancellationToken cancellationToken)
     {
         if (await LoadFixtureAsync(fixtureId, cancellationToken).ConfigureAwait(false) is not var (fixture, competition, result))
         {
@@ -71,12 +75,44 @@ internal sealed class MatchService(
             Outlook = MatchOutlook.Of(home, away, fixture.Date, neutral, calculator),
             HomeNews = homeNews,
             AwayNews = awayNews,
+            Stakes = withStakes && result is null ? await StakesAsync(fixture, home.Name, away.Name, cancellationToken).ConfigureAwait(false) : [],
         };
+    }
+
+    /// <summary>What the game means (docs/MATCH_ENGINE.md §12.9), from the table, the season's results and the clubs' cities.</summary>
+    private async Task<IReadOnlyList<MatchStake>> StakesAsync(Fixture fixture, string homeName, string awayName, CancellationToken cancellationToken)
+    {
+        using var scope = scopes.CreateScope();
+        var s = scope.ServiceProvider;
+        var fixtures = (await Repo<Fixture, FixtureId>(s).ListAsync(f => f.CompetitionId == fixture.CompetitionId && f.SeasonId == fixture.SeasonId, cancellationToken).ConfigureAwait(false))
+            .ToDictionary(f => f.Id);
+        var ids = fixtures.Keys.ToList();
+        var played = (await Repo<Match, MatchId>(s).ListAsync(m => ids.Contains(m.FixtureId), cancellationToken).ConfigureAwait(false))
+            .Select(m => (Match: m, Fixture: fixtures[m.FixtureId]))
+            .Where(x => x.Fixture.Date <= fixture.Date && x.Fixture.Id != fixture.Id)
+            .OrderBy(x => x.Fixture.Date).ThenBy(x => x.Fixture.GameNumber)
+            .Select(x => new PastGame(x.Fixture.HomeClubId, x.Fixture.AwayClubId, x.Match.HomeScore, x.Match.AwayScore, x.Fixture.Stage, x.Fixture.Round))
+            .ToList();
+        var clubRepo = Repo<Club, ClubId>(s);
+        var homeClub = await clubRepo.FindAsync(fixture.HomeClubId, cancellationToken).ConfigureAwait(false);
+        var awayClub = await clubRepo.FindAsync(fixture.AwayClubId, cancellationToken).ConfigureAwait(false);
+        var playoffs = (await Repo<Competition, CompetitionId>(s).FindAsync(fixture.CompetitionId, cancellationToken).ConfigureAwait(false))?.ParseRules().Playoffs;
+        var table = fixture.Stage == FixtureStage.RegularSeason
+            ? await competitions.GetStandingsAsync(fixture.CompetitionId, fixture.SeasonId, cancellationToken).ConfigureAwait(false)
+            : [];
+        return MatchStakes.Of(new StakesContext(fixture.HomeClubId, fixture.AwayClubId, homeName, awayName, fixture.Stage, fixture.Round, fixture.GameNumber, played)
+        {
+            HomeCity = homeClub?.City,
+            AwayCity = awayClub?.City,
+            Table = table,
+            PlayoffCut = playoffs is null ? 0 : playoffs.FromPosition + playoffs.Teams - 1 + (playoffs.PlayIn ? 2 : 0),
+            BestOf = fixture.Stage == FixtureStage.Playoffs && playoffs is not null && fixture.Round >= 1 && fixture.Round <= playoffs.BestOf.Count ? playoffs.BestOf[fixture.Round - 1] : 0,
+        });
     }
 
     public async Task<MatchSession> StartAsync(FixtureId fixtureId, SimulationMode mode, int? seed = null, CancellationToken cancellationToken = default)
     {
-        var preview = await GetPreviewAsync(fixtureId, cancellationToken).ConfigureAwait(false)
+        var preview = await PreviewAsync(fixtureId, withStakes: mode != SimulationMode.Instant, cancellationToken).ConfigureAwait(false)
             ?? throw new DomainException("The fixture no longer exists in the database.");
         if (preview.Result is not null)
         {
@@ -84,7 +120,7 @@ internal sealed class MatchService(
         }
 
         var (margin, neutral) = await CupSetupAsync(preview.Fixture, cancellationToken).ConfigureAwait(false);
-        var setup = new MatchSetup(preview.Home, preview.Away, seed ?? Random.Shared.Next()) { OvertimeMargin = margin, NeutralVenue = neutral, Date = preview.Fixture.Date };
+        var setup = new MatchSetup(preview.Home, preview.Away, seed ?? Random.Shared.Next()) { OvertimeMargin = margin, NeutralVenue = neutral, Date = preview.Fixture.Date, Stakes = preview.Stakes };
         return new MatchSession(preview.Fixture, preview.Competition, new MatchSimulation(setup, mode, calculator));
     }
 

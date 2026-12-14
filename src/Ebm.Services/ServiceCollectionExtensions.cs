@@ -5,6 +5,7 @@ using Ebm.Domain.Medical;
 using Ebm.Domain.Players.Ratings;
 using Ebm.Domain.Scouting;
 using Ebm.Domain.Transfers;
+using Ebm.Services.Inbox;
 using Ebm.Services.Careers;
 using Ebm.Services.Clubs;
 using Ebm.Services.Competitions;
@@ -70,6 +71,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IHistoryService, HistoryService>();
         services.TryAddSingleton<IClubManagementService, ClubManagementService>();
         services.TryAddSingleton<ICareerService, CareerService>();
+        services.TryAddSingleton<IInboxService, InboxService>();
 
         return services;
     }

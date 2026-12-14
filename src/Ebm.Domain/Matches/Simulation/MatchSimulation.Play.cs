@@ -60,6 +60,11 @@ public sealed partial class MatchSimulation
         }
 
         Emit(MatchEventKind.PeriodStart, null, null, null, 0, Period <= _rules.Periods ? $"Start of the {Ordinal(Period)} quarter." : $"Start of overtime {Period - _rules.Periods}.");
+        if (Period == _rules.Periods && Setup.Stakes.Count > 0)
+        {
+            Emit(MatchEventKind.Highlight, null, null, null, 0, Setup.Stakes[0].Reminder);
+        }
+
         if (Period == 1)
         {
             JumpBall();
@@ -784,7 +789,7 @@ public sealed partial class MatchSimulation
             _ => off.Tactics.OffensiveSystem == OffensiveSystem.PickAndRoll
                 || _random.NextDouble() < 0.15 * (1 + Level(off.Tactics.Offense.PickAndRollFrequency)),
         };
-        var (type, defender, switched) = Attempt(off, def, guards, shooter, hunted, pickAndRoll, fastBreak, lastShot, forceThree ? ShotType.Three : null);
+        var (type, defender, switched) = Attempt(off, def, guards, shooter, hunted, pickAndRoll, fastBreak, lastShot, forceThree ? ShotType.Three : call == ClutchPlay.DrawFoul ? ShotType.Rim : null);
         var contest = Contest(off, def, shooter, defender, type, fastBreak, secondary, kickOut: false, hurried);
         Runner? passer = null;
         if (contest == ShotContest.Tight && !fastBreak && !lastShot && !forceThree && call is null && off.OnCourt.Count() > 1
@@ -810,7 +815,7 @@ public sealed partial class MatchSimulation
         var chance = MakeChance(off, def, shooter, defender, type, fastBreak, lastShot, pickAndRoll && !switched, edge);
         var points = type == ShotType.Three ? 3 : 2;
 
-        var foulChance = defender is null ? 0 : ShootingFoulChance(def, defender, type, fastBreak) * ContestFoulFactor(contest, defender) * FoulDrawing(shooter, type) * TalkFouls(def);
+        var foulChance = defender is null ? 0 : ShootingFoulChance(def, defender, type, fastBreak) * ContestFoulFactor(contest, defender) * FoulDrawing(shooter, type) * TalkFouls(def) * (call == ClutchPlay.DrawFoul ? 1.8 : 1);
         if (defender is not null && _random.NextDouble() < foulChance)
         {
             var fouler = type is ShotType.Rim or ShotType.Post && _random.NextDouble() < 0.4
@@ -1175,7 +1180,7 @@ public sealed partial class MatchSimulation
 
     /// <summary>A defender in foul trouble on a team that protects its players: he avoids fouls and concedes shots.</summary>
     private bool Careful(Team def, Runner defender) =>
-        def.Tactics.Situations.FoulManagement == FoulManagement.Protect && InFoulTrouble(def, defender);
+        (def.Tactics.Situations.FoulManagement == FoulManagement.Protect && InFoulTrouble(def, defender)) || (defender.PlaysCareful && KeptIn(defender));
 
     private bool NeedsRest(Team team, Runner r)
     {
@@ -1184,7 +1189,7 @@ public sealed partial class MatchSimulation
             return true;
         }
 
-        if (InFoulTrouble(team, r))
+        if (InFoulTrouble(team, r) && !KeptIn(r))
         {
             return true;
         }

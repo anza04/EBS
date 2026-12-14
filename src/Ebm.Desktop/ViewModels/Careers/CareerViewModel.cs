@@ -127,6 +127,7 @@ public sealed partial class CareerViewModel : ObservableObject
             CompetitionsList = [];
             Standings = [];
             History = [];
+            await LoadInboxAsync();
             return;
         }
 
@@ -155,6 +156,7 @@ public sealed partial class CareerViewModel : ObservableObject
             ?? CompetitionsList.FirstOrDefault();
         await LoadStandingsAsync();
         History = await _careers.GetClubHistoryAsync(state.Club.Id);
+        await LoadInboxAsync();
     }
 
     async partial void OnAssistantManagesChanged(bool value)

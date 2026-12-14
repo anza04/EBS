@@ -41,6 +41,10 @@ public sealed partial class MatchCenterViewModel
     [ObservableProperty]
     private bool _showPreviewCard;
 
+    /// <summary>What the game means (docs/MATCH_ENGINE.md §12.9).</summary>
+    [ObservableProperty]
+    private IReadOnlyList<string> _stakes = [];
+
     private void FillPreviewCard(MatchPreview preview)
     {
         if (preview.Outlook is not { } outlook)
@@ -58,6 +62,7 @@ public sealed partial class MatchCenterViewModel
             $"{(homeFavourite ? preview.Home.Name : preview.Away.Name)} favourites · {chance:P0} · odds {outlook.HomeOdds:0.00} – {outlook.AwayOdds:0.00}");
         HomeNews = News(preview.HomeNews);
         AwayNews = News(preview.AwayNews);
+        Stakes = [.. preview.Stakes.Select(s => s.Headline)];
         ShowPreviewCard = true;
     }
 
@@ -66,6 +71,7 @@ public sealed partial class MatchCenterViewModel
         ShowPreviewCard = false;
         HomeStar = AwayStar = null;
         Favourite = HomeNews = AwayNews = string.Empty;
+        Stakes = [];
     }
 
     private static string News(IReadOnlyList<string> lines) => lines.Count == 0 ? "No injury news." : string.Join(Environment.NewLine, lines);

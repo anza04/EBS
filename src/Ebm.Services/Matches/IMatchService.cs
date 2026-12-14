@@ -84,6 +84,9 @@ public sealed record MatchPreview(Fixture Fixture, string Competition, TeamSheet
     public IReadOnlyList<string> HomeNews { get; init; } = [];
 
     public IReadOnlyList<string> AwayNews { get; init; } = [];
+
+    /// <summary>What the game means (docs/MATCH_ENGINE.md §12.9); empty once played.</summary>
+    public IReadOnlyList<MatchStake> Stakes { get; init; } = [];
 }
 
 /// <summary>A match in progress: the fixture and its simulation. The UI drives the simulation, then saves the session.</summary>

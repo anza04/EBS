@@ -58,7 +58,8 @@
     </Border>
 
     <!-- Content area: grouped sidebar navigation. Tag = group label shown above the first item of each group. -->
-    <TabControl DataContext="{Binding Editor}" Style="{StaticResource Nav.TabControl}" Padding="8,8,8,4"
+    <!-- Tab order = ViewModels/Editor/Screen.cs values. -->
+    <TabControl DataContext="{Binding Editor}" Style="{StaticResource Nav.TabControl}" Padding="8,8,8,4" SelectedIndex="{Binding SelectedScreen}"
                 ItemContainerStyle="{StaticResource Nav.Item}">
       <TabItem Tag="GAME" Header="Career" c:Ui.Icon="&#xE80F;" Content="{Binding Career}" />
       <TabItem Header="News" c:Ui.Icon="&#xE715;" Content="{Binding News}" />

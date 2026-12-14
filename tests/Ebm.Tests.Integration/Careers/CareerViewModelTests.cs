@@ -7,6 +7,9 @@ using Ebm.Services.Careers;
 using Ebm.Services.Competitions;
 using Ebm.Services.Editing;
 using Ebm.Services.Import;
+using Ebm.Services.Inbox;
+using Ebm.Services.Matches;
+using Ebm.Domain.Clubs;
 using Ebm.Tests.Integration.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -46,6 +49,54 @@ public sealed class CareerViewModelTests
         Assert.True(vm.IsError);
         await vm.AdvanceDayCommand.ExecuteAsync(null);
         Assert.Equal(6, vm.News.Count(n => n.Text.StartsWith("Serie A", StringComparison.Ordinal))); // results: the other two Serie A2 games and the four Serie A games
+    }
+
+    [Fact]
+    public async Task The_inbox_offers_to_play_or_simulate_the_game_of_the_day()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var data = typeof(CareerViewModelTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "RepositoryDataPath").Value!;
+        await db.Services.GetRequiredService<IDataImportService>().ImportAsync(
+            [Path.Combine(data, "sample", "italy-sample.json"), Path.Combine(data, "sample", "italy-squads.json")], new ImportOptions());
+        var lookups = new EditorLookups();
+        lookups.Refresh(await db.Services.GetRequiredService<IDatabaseEditor>().LoadAsync());
+        (FixtureLine Fixture, ClubId Club)? live = null;
+        Screen? opened = null;
+        CareerViewModel vm = null!;
+        vm = new CareerViewModel(db.Services.GetRequiredService<ICareerService>(), db.Services.GetRequiredService<ICompetitionService>(), lookups, () => vm.RefreshAsync())
+        {
+            Inbox = db.Services.GetRequiredService<IInboxService>(),
+            Navigate = s => opened = s,
+            PlayLive = (f, c) =>
+            {
+                live = (f, c);
+                return Task.CompletedTask;
+            },
+        };
+        await vm.RefreshAsync();
+        vm.SelectedClub = vm.ClubOptions.Single(o => o.Club.Name == "Vela Trieste");
+        await vm.StartCareerCommand.ExecuteAsync(null);
+        await vm.ContinueCommand.ExecuteAsync(null);
+
+        var card = vm.InboxCards[0];
+        Assert.True(card.IsMatch);
+        await vm.InboxActionCommand.ExecuteAsync(card.Buttons.Single(b => b.Action == InboxAction.PlayLive));
+        Assert.Equal(vm.State!.Club.Id, live!.Value.Club);
+        Assert.Equal(vm.State.NextFixture!.Fixture.Id, live.Value.Fixture.Fixture.Id);
+        await vm.InboxActionCommand.ExecuteAsync(card.Buttons.Single(b => b.Action == InboxAction.OpenTactics));
+        Assert.Equal(Screen.Tactics, opened);
+
+        await vm.InboxActionCommand.ExecuteAsync(card.Buttons.Single(b => b.Action == InboxAction.Simulate));
+        Assert.StartsWith("Final:", vm.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(vm.InboxCards, c => c.IsMatch);
+
+        var other = vm.InboxCards.FirstOrDefault();
+        if (other is not null)
+        {
+            vm.DismissInboxCommand.Execute(other);
+            await vm.RefreshAsync();
+            Assert.DoesNotContain(vm.InboxCards, c => c.Item.Key == other.Item.Key);
+        }
     }
 
     [Fact]

@@ -169,6 +169,33 @@
               </Grid>
               <TextBlock Text="{Binding MomentumText}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" Margin="0,2,0,0" />
             </StackPanel>
+            <!-- Decision point (docs/MATCH_ENGINE.md §12.8): the game waits for the coach's call. -->
+            <Border Margin="0,10,0,0" Padding="10" CornerRadius="6" BorderThickness="2" BorderBrush="#F08C00" Background="#FFF4E6"
+                    Visibility="{Binding HasDecision, Converter={StaticResource Matches.Visible}}">
+              <StackPanel>
+                <TextBlock Text="{Binding Decision.Title}" FontSize="16" FontWeight="Bold" Foreground="#D9480F" />
+                <TextBlock Text="{Binding Decision.Prompt}" Foreground="#212529" TextWrapping="Wrap" Margin="0,2,0,8" />
+                <ItemsControl ItemsSource="{Binding Decision.Options}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Button Command="{Binding DataContext.DecideCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                              Style="{StaticResource Button.Secondary}" Margin="0,0,6,6" ToolTip="{Binding Detail}" MaxWidth="240">
+                        <StackPanel>
+                          <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding Detail}" FontSize="11" Opacity="0.75" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Moving on without choosing lets the moment pass." Style="{StaticResource Text.Muted}" FontSize="11" />
+              </StackPanel>
+            </Border>
             </StackPanel>
           </Border>
           <TabControl Margin="0,8,0,0" SelectedIndex="{Binding SelectedView}">
@@ -218,6 +245,14 @@
                       </StackPanel>
                     </Grid>
                     <TextBlock Text="{Binding Favourite}" Style="{StaticResource Text.Label}" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                    <!-- What's at stake (docs/MATCH_ENGINE.md §12.9). -->
+                    <ItemsControl ItemsSource="{Binding Stakes}" HorizontalAlignment="Center" Margin="0,8,0,0">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding StringFormat=★ {0}}" Foreground="#D9480F" FontWeight="SemiBold" HorizontalAlignment="Center" TextWrapping="Wrap" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <Grid Margin="0,8,0,0">
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

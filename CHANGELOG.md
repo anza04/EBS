@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Home-screen inbox (docs/INBOX.md): on the career screen, cards with shortcuts for the decisions waiting at your
+  club — game day (play live in the match centre or simulate), new injuries and returns (assistant rotation or the
+  tactics screen), a short squad, expiring contracts, unhappy players, the wage budget and the registration deadline.
+- Decision points in live matches (docs/MATCH_ENGINE.md §12.8): the game stops and asks the managed side at key
+  moments — an opponent run (timeout, surprise defense, let it ride), foul trouble (sit, keep careful, keep), the last
+  possession (call the play and the player, including a new *draw a foul* clutch play) and late fouling (stop the
+  clock, foul up three).
+- Match stakes (docs/MATCH_ENGINE.md §12.9): playoff series, play-in, cup ties, derbies, top-of-the-table and playoff
+  races, revenge games and streaks on the pre-game card, recalled by the fourth-quarter commentary.
 - Match drama (docs/MATCH_ENGINE.md §12): momentum meter and the home crowd (timeouts break a run), clutch time
   with an auto-slowed court and a clutch call (go-to player and play), hot and cold shooters, team talks after a
   timeout or between quarters (push the pace, lock down a player, stay calm, get angry), live 1–10 player ratings

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Ebm.Desktop.ViewModels.Editor;
 using Ebm.Desktop.ViewModels.Players;
+using Ebm.Domain.Clubs;
 using Ebm.Domain.Common;
 using Ebm.Domain.Matches;
 using Ebm.Domain.Matches.Simulation;
@@ -330,6 +331,8 @@ public sealed partial class MatchCenterViewModel : ObservableObject
         _ => null,
     };
 
+    private bool _opening;
+
     public async Task RefreshAsync()
     {
         var keep = SelectedCompetition;
@@ -340,9 +343,43 @@ public sealed partial class MatchCenterViewModel : ObservableObject
         await LoadFixturesAsync();
     }
 
+    /// <summary>Opens a fixture ready to play live, with <paramref name="club"/>'s side managed (the career inbox's "Play live").</summary>
+    public async Task OpenFixtureAsync(FixtureLine fixture, ClubId club)
+    {
+        ArgumentNullException.ThrowIfNull(fixture);
+        if (InProgress)
+        {
+            Message = "A match is already in progress.";
+            IsError = true;
+            return;
+        }
+
+        _opening = true;
+        try
+        {
+            if (CompetitionSeasons.Count == 0)
+            {
+                CompetitionSeasons = await _matches.GetCompetitionSeasonsAsync();
+            }
+
+            SelectedCompetition = CompetitionSeasons.FirstOrDefault(c => c.Competition.Id == fixture.Fixture.CompetitionId && c.Season.Id == fixture.Fixture.SeasonId);
+            SelectedFixture = null;
+            await LoadFixturesAsync();
+        }
+        finally
+        {
+            _opening = false;
+        }
+
+        SelectedFixture = Fixtures.FirstOrDefault(f => f.Line.Fixture.Id == fixture.Fixture.Id);
+        Managed = fixture.Fixture.HomeClubId == club ? ManagedSide.Home : ManagedSide.Away;
+        Message = SelectedFixture is null ? "The fixture is not in the schedule." : "Ready: press Start to play the match live.";
+        IsError = SelectedFixture is null;
+    }
+
     async partial void OnSelectedCompetitionChanged(CompetitionSeason? value)
     {
-        if (!InProgress)
+        if (!InProgress && !_opening)
         {
             await LoadFixturesAsync();
         }
@@ -580,7 +617,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
             return;
         }
 
-        if (_advancing || Court.IsPaused || Court.IsPlaying)
+        if (_advancing || Court.IsPaused || Court.IsPlaying || AwaitingDecision)
         {
             return;
         }
@@ -596,6 +633,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
             return null;
         }
 
+        DismissDecision(session.Simulation);
         advance(session.Simulation);
         UpdateLive();
         if (skipCourt)
@@ -699,6 +737,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
         UpdateMomentum(sim);
         UpdateTalks(sim);
         UpdateClutch(sim);
+        UpdateDecision(sim);
     }
 
     private static IReadOnlyList<BoxRow> Box(IReadOnlyList<PlayerLine> lines) =>

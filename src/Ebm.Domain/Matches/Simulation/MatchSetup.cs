@@ -196,5 +196,8 @@ public sealed record MatchSetup(TeamSheet Home, TeamSheet Away, int Seed, MatchR
     /// </summary>
     public bool UsePlayerForm { get; init; } = true;
 
+    /// <summary>What the game means (docs/MATCH_ENGINE.md §12.9): the commentary recalls it in the fourth quarter and in clutch time.</summary>
+    public IReadOnlyList<MatchStake> Stakes { get; init; } = [];
+
     public TeamSheet Sheet(TeamSide side) => side == TeamSide.Home ? Home : Away;
 }

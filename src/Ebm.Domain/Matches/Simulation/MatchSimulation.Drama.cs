@@ -146,7 +146,7 @@ public sealed partial class MatchSimulation
     /// <summary>Make-chance change from momentum, the crowd, the shooter's streak and team talks.</summary>
     private double DramaEdge(Team off, Team def, Runner shooter)
     {
-        var p = 0.03 * MomentumFor(off);
+        var p = (0.03 * MomentumFor(off)) + SurpriseEdge(off, def);
         p += _crowdOnFire && off.Side == TeamSide.Home ? 0.015 : 0;
         p += shooter.Line.IsHot ? 0.03 : shooter.Line.IsCold ? -0.02 : 0;
         p -= off.Talking(TeamTalk.PushPace) ? 0.005 * off.TalkPower : 0;
@@ -213,6 +213,10 @@ public sealed partial class MatchSimulation
             var margin = _home.Score - _away.Score;
             var state = margin == 0 ? $"tied at {_home.Score}" : $"{(margin > 0 ? _home : _away).Sheet.Name} up {Math.Abs(margin)}";
             Emit(MatchEventKind.Highlight, null, null, null, 0, $"Clutch time: {state} with {SecondsLeft / 60}:{SecondsLeft % 60:00} to play.");
+            if (Setup.Stakes.Count > 1)
+            {
+                Emit(MatchEventKind.Highlight, null, null, null, 0, Setup.Stakes[1].Reminder);
+            }
         }
     }
 

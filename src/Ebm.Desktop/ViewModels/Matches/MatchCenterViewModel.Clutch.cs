@@ -32,6 +32,7 @@ public sealed partial class MatchCenterViewModel
         new(ClutchPlay.Isolation, "Isolation"),
         new(ClutchPlay.PickAndRoll, "Pick and roll"),
         new(ClutchPlay.CornerThree, "Corner three"),
+        new(ClutchPlay.DrawFoul, "Draw a foul"),
     ];
 
     [RelayCommand]

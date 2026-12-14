@@ -49,6 +49,12 @@ public sealed partial class MatchSimulation
 
         public TacticalAssignment Assignment { get; set; }
 
+        /// <summary>Foul count at which the user kept him on court (decision points, §12.8); −1 when never.</summary>
+        public int KeptAtFouls { get; set; } = -1;
+
+        /// <summary>Kept in and told to play careful defense while at <see cref="KeptAtFouls"/>.</summary>
+        public bool PlaysCareful { get; set; }
+
         /// <summary>Make-probability change of the day (random, wider for inconsistent players, plus morale).</summary>
         public double Form { get; }
 
@@ -139,6 +145,9 @@ public sealed partial class MatchSimulation
         public Runner? ClutchPlayer { get; set; }
 
         public ClutchPlay ClutchCall { get; set; }
+
+        /// <summary>Opponent possession count up to which a surprise change of defense still bites (§12.8).</summary>
+        public int SurpriseUntil { get; set; } = -1;
 
         /// <summary>Points from field goals, and those at the rim or in the post: what the opposing coach reads.</summary>
         public int FieldGoalPoints { get; set; }

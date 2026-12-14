@@ -21,6 +21,7 @@ using Ebm.Desktop.ViewModels.Training;
 using Ebm.Desktop.ViewModels.Transfers;
 using Ebm.Domain.Clubs;
 using Ebm.Services.Careers;
+using Ebm.Services.Inbox;
 using Ebm.Services.Chemistry;
 using Ebm.Services.Clubs;
 using Ebm.Services.Competitions;
@@ -92,7 +93,8 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         IHistoryService? history = null,
         IModPackageService? mods = null,
         IDatabaseExportService? export = null,
-        IDatabaseValidator? validator = null)
+        IDatabaseValidator? validator = null,
+        IInboxService? inbox = null)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(importer);
@@ -115,7 +117,16 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         Tactics = new TacticsViewModel(tactics, Lookups);
         Matches = new MatchCenterViewModel(matches, competitions, ReloadAsync);
         SeasonStats = new SeasonStatsViewModel(matches, Lookups);
-        Career = careers is null ? null : new CareerViewModel(careers, competitions, Lookups, ReloadAsync);
+        Career = careers is null ? null : new CareerViewModel(careers, competitions, Lookups, ReloadAsync)
+        {
+            Inbox = inbox,
+            Navigate = screen => SelectedScreen = (int)screen,
+            PlayLive = async (fixture, club) =>
+            {
+                SelectedScreen = (int)Screen.Matches;
+                await Matches.OpenFixtureAsync(fixture, club);
+            },
+        };
         Saves = saves is null ? null : new SaveGamesViewModel(saves, ReloadAsync);
         Mods = mods is null || export is null || validator is null ? null : new ModsViewModel(mods, export, validator, filePicker, ReloadAsync);
         Scouting = scouting is null ? null : new ScoutingViewModel(scouting, Lookups, ReloadAsync);
@@ -129,6 +140,10 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
     }
 
     public EditorLookups Lookups { get; } = new();
+
+    /// <summary>The sidebar tab shown (a <see cref="Screen"/> value); the career inbox navigates with it.</summary>
+    [ObservableProperty]
+    private int _selectedScreen;
 
     public PlayersPageViewModel Players { get; }
 
