@@ -1,6 +1,8 @@
 using Ebm.Domain.Clubs;
 using Ebm.Domain.Common;
+using Ebm.Domain.Competitions;
 using Ebm.Domain.Contracts;
+using Ebm.Domain.Countries;
 using Ebm.Domain.Players;
 using Ebm.Domain.Rosters;
 using Ebm.Persistence;
@@ -49,6 +51,26 @@ public sealed class ContractServiceTests : IAsyncLifetime
         var demands = (await Contracts.GetNegotiationAsync(player, club)).Demands;
         var offer = new ContractTerms(start, start.AddYears(2).AddDays(-1), demands.AskingSalary, SigningBonus: signingBonus);
         return ContractNegotiator.Default.Meet(offer, demands);
+    }
+
+    [Fact]
+    public async Task A_free_agent_over_the_foreign_limit_of_the_clubs_competitions_cannot_join_the_first_team()
+    {
+        var c = _world.Championship;
+        await _db.Services.GetRequiredService<IDatabaseEditor>().SaveCompetitionAsync(new CompetitionDraft(
+            c.Id, c.Name, c.ShortName, c.Type, c.CountryId, c.DivisionId, """{"registration":{"squad":{"maxForeignPlayers":0}}}"""));
+        var spain = new Country(CountryId.New(), "ESP", "Spain");
+        await _db.WriteAsync(s => s.Repo<Country, CountryId>().Add(spain));
+        var foreigner = new Player(PlayerId.New(), "Foreign", "Agent", new DateOnly(1998, 2, 1), spain.Id, 198, 95, Position.SmallForward, PlayerAttributes.Uniform(60));
+        await _db.WriteAsync(s => s.Repo<Player, PlayerId>().Add(foreigner));
+        var club = _world.AwayClub.Id;
+
+        var ex = await Assert.ThrowsAsync<DomainException>(async () => await Contracts.SignAsync(foreigner.Id, club, await AcceptableTermsAsync(foreigner.Id, club, Today), RosterRole.Bench));
+
+        Assert.Contains("foreign players", ex.Message, StringComparison.Ordinal);
+        await Contracts.SignAsync(foreigner.Id, club, await AcceptableTermsAsync(foreigner.Id, club, Today), RosterRole.Youth); // the youth squad is not registered
+        var local = await FreeAgentAsync();
+        await Contracts.SignAsync(local.Id, club, await AcceptableTermsAsync(local.Id, club, Today), RosterRole.Bench);
     }
 
     private Task<Club> ClubAsync(ClubId id) => _db.ReadAsync(async s => (await s.Repo<Club, ClubId>().FindAsync(id))!);

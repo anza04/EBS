@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- AI clubs ignored the nationality limits of their competitions from the second season on, fielding up to 9
+  foreigners: emergency signings took the best free agents of any country, and free-agent signings never checked
+  the foreign or non-EU limits. Every first-team signing now respects them (the youth squad is exempt), AI clubs over
+  a limit release the weakest players that break it in the next transfer window, and the AI recruiter keeps its last
+  open spots for domestic players while it is short of the domestic minimum (docs/ROSTER_RULES.md §4).
+- Promoted clubs kept their whole squad and never met the domestic minimum of their new league (Liga Endesa ≥ 4,
+  BBL ≥ 6, Betclic ÉLITE ≥ 4, LBA ≥ 5): a full squad short of domestic players now lists its weakest foreigners in
+  the pre-season window to make room for domestic signings.
+
 ### Added
 - Manager's office (docs/OFFICE.md): board confidence that moves with results, the table, the wage bill and your
   press answers; season objectives (league target, finances, youth minutes); the sack after six games in charge at 10

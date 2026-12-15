@@ -85,7 +85,8 @@ Head coach (Step 28, docs/STAFF.md §5): when no category picks a system, his pr
   created as fictional players aged 18–23, quality 38–60, nationality of a random club, names recombined from existing
   players of that nationality (data, not code). Stand-in for youth intake (later step).
 * Emergency signings: a club still below 10 players after a window (long-term injured players not counted, at most 18
-  in the squad) signs the best free agents whose salary fits both its balance (for a year) and the wage budget left
+  in the squad) signs the best free agents it may register (the foreign and non-EU limits of its competitions,
+  docs/ROSTER_RULES.md §4) whose salary fits both its balance (for a year) and the wage budget left
   (budget minus running salaries; loaned-out players excluded). When none fits and the club is below the squad minimum,
   it signs the cheapest free agent even into debt, so it can always field a team (Step 34: requiring the balance left
   clubs in debt with 6-7 players, and the second season of `MilestoneTwoTests` had 76 forfeits); injury cover above the

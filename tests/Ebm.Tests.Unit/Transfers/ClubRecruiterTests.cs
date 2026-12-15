@@ -87,6 +87,40 @@ public sealed class ClubRecruiterTests
     }
 
     [Fact]
+    public void The_last_open_spots_go_to_domestic_players_while_the_club_is_short_of_its_minimum()
+    {
+        // Ten players, eight of them foreign; three spots to fill (target 13) and at least four domestic players required.
+        var team = BalancedTen().Select((m, i) => i < 8 ? m with { IsForeign = true } : m).ToList();
+        var candidates = new[]
+        {
+            Free(Position.Center, 80, foreign: true),
+            Free(Position.Center, 79, foreign: true),
+            Free(Position.Center, 55),
+            Free(Position.PointGuard, 54),
+        };
+
+        var plan = Recruiter.Plan(Situation(team, rules: new SquadRules { MinDomesticPlayers = 4 }), candidates);
+
+        Assert.Equal(["Free Center 80", "Free Center 55", "Free PointGuard 54"], plan.Signings.Take(3).Select(s => s.Candidate.Name)); // the best first, then the domestic minimum
+    }
+
+    [Fact]
+    public void A_full_squad_short_of_domestic_players_sells_its_weakest_foreigners_for_domestic_signings()
+    {
+        // A promoted club: 13 players (the target), 11 foreign, and its new league wants at least 4 domestic players.
+        var team = BalancedTen().Select((m, i) => m with { IsForeign = true }).ToList();
+        team.AddRange([Member(Position.Center, 50, foreign: true), Member(Position.Center, 52), Member(Position.PointGuard, 53)]);
+        var situation = Situation(team, rules: new SquadRules { MinDomesticPlayers = 4 });
+
+        var plan = Recruiter.Plan(situation, [Free(Position.Center, 80, foreign: true), Free(Position.Center, 45), Free(Position.PointGuard, 44)]);
+
+        Assert.Equal(2, plan.Sales.Count); // the domestic shortfall the full squad cannot hold
+        Assert.Equal("Center 50", plan.Sales[0].Player.Name); // weakest foreigner first
+        Assert.All(plan.Sales, s => Assert.Contains("domestic", s.Reason, StringComparison.Ordinal));
+        Assert.Equal(["Free Center 45", "Free PointGuard 44"], plan.Signings.Where(s => !s.Candidate.IsForeign).Select(s => s.Candidate.Name));
+    }
+
+    [Fact]
     public void Surplus_players_are_sold_weakest_first_then_foreigners_then_the_most_expensive()
     {
         var team = BalancedTen();

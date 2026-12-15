@@ -103,7 +103,7 @@ public sealed class ClubRecruiter
         return Math.Min(rules.MaxPlayers, rules.MatchdayPlayers + 1);
     }
 
-    /// <summary>Which players the club should sell to meet the squad size, the foreign-player limit and the wage budget.</summary>
+    /// <summary>Which players the club should sell to meet the squad size, the foreign and non-EU limits, the domestic minimum and the wage budget.</summary>
     public IReadOnlyList<PlannedSale> Surplus(ClubSituation club)
     {
         ArgumentNullException.ThrowIfNull(club);
@@ -139,6 +139,17 @@ public sealed class ClubRecruiter
                 team.Remove(player);
                 wageBill -= player.Salary;
             }
+        }
+
+        // Short of domestic players (a promoted club meeting a stricter league): the weakest foreigners make room for the
+        // domestic signings the open spots up to the target cannot hold.
+        var deficit = club.Rules.MinDomesticPlayers - team.Count(m => !m.IsForeign);
+        var open = Math.Max(0, TargetPlayers(club.Rules) - team.Count);
+        foreach (var foreigner in team.Where(m => m.IsForeign).OrderBy(m => m.Overall).ThenByDescending(m => m.Salary).Take(Math.Max(0, deficit - open)).ToList())
+        {
+            sales.Add(new PlannedSale(foreigner, $"fewer than {club.Rules.MinDomesticPlayers} domestic players"));
+            team.Remove(foreigner);
+            wageBill -= foreigner.Salary;
         }
 
         // Over the wage budget: the most expensive non-starters go until the bill fits (never below the minimum squad).
@@ -209,12 +220,17 @@ public sealed class ClubRecruiter
         var count = team.Count;
         var foreign = team.Count(m => m.IsForeign);
         var nonEu = team.Count(m => m.IsNonEu);
+        var domestic = team.Count - foreign;
         var taken = new HashSet<PlayerId>();
         var signings = new List<PlannedSigning>();
         var unmet = new List<RosterNeed>();
 
-        foreach (var need in needs)
+        for (var i = 0; i < needs.Count; i++)
         {
+            var need = needs[i];
+
+            // The last needs go to domestic players while the club is short of its domestic minimum.
+            var domesticOnly = club.Rules.MinDomesticPlayers - domestic >= needs.Count - i;
             if (count >= club.Rules.MaxPlayers)
             {
                 unmet.Add(need);
@@ -225,6 +241,7 @@ public sealed class ClubRecruiter
                 .Where(c => c.Listed && !taken.Contains(c.PlayerId) && c.FromClubId != club.ClubId)
                 .Where(c => need.Position is not { } position || c.CanPlay(position))
                 .Where(c => c.Fee <= cash && c.AskingSalary <= budgetLeft)
+                .Where(c => !c.IsForeign || !domesticOnly)
                 .Where(c => !c.IsForeign || club.Rules.MaxForeignPlayers is not { } maxForeign || foreign < maxForeign)
                 .Where(c => !c.IsNonEu || club.Rules.MaxNonEuPlayers is not { } maxNonEu || nonEu < maxNonEu)
                 .ToList();
@@ -243,6 +260,7 @@ public sealed class ClubRecruiter
             budgetLeft -= pick.AskingSalary;
             count++;
             foreign += pick.IsForeign ? 1 : 0;
+            domestic += pick.IsForeign ? 0 : 1;
             nonEu += pick.IsNonEu ? 1 : 0;
         }
 
@@ -254,6 +272,7 @@ public sealed class ClubRecruiter
             var pick = candidates
                 .Where(c => !taken.Contains(c.PlayerId) && c.FromClubId != club.ClubId && c.Overall >= level + UpgradeMargin)
                 .Where(c => c.Fee <= budget && c.AskingSalary <= budgetLeft)
+                .Where(c => !c.IsForeign || domestic >= club.Rules.MinDomesticPlayers)
                 .Where(c => !c.IsForeign || club.Rules.MaxForeignPlayers is not { } maxForeign || foreign < maxForeign)
                 .Where(c => !c.IsNonEu || club.Rules.MaxNonEuPlayers is not { } maxNonEu || nonEu < maxNonEu)
                 .OrderByDescending(c => c.Overall).ThenBy(c => c.Fee).ThenBy(c => c.AskingSalary).ThenBy(c => c.PlayerId.Value)
@@ -269,6 +288,7 @@ public sealed class ClubRecruiter
             budgetLeft -= pick.AskingSalary;
             count++;
             foreign += pick.IsForeign ? 1 : 0;
+            domestic += pick.IsForeign ? 0 : 1;
             nonEu += pick.IsNonEu ? 1 : 0;
         }
 

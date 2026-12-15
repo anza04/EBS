@@ -96,6 +96,14 @@ The squad screen and `ClubRoster.Registrations` check the club against every com
 **current season** (the earliest season that has not ended). Country-specific rules therefore live in data, never
 in code.
 
+**Nationality limits are hard rules for new signings.** A player who would take the first team over the strictest
+`maxForeignPlayers` or `maxNonEuPlayers` of the club's competitions cannot join it (`ClubSeason.CheckRegistrationAsync`,
+used by free-agent signings, transfers and the AI's emergency signings); he can still join the youth squad, which is
+not registered. A domestic player is never refused, even by a squad already over a limit. `minDomesticPlayers` is not
+a signing block: the AI recruiter fills its last open spots with domestic players while it is short of the minimum,
+and a full squad lists its weakest foreigners to make room (docs/TRANSFERS.md §6). The pre-season window runs with the
+new season's competitions, so promoted and relegated clubs adapt to their new league's rules there.
+
 ## 5. Club profile
 
 `Club` gains `City` (optional; shown as the home arena's city when empty), `Reputation` (1–100, default 50),

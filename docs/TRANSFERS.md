@@ -154,7 +154,9 @@ From Step 20 a candidate's `Overall` is what the club's scouts believe, not the 
 else background knowledge (docs/SCOUTING.md §6).
 
 **Sales (`Surplus`)**, in this order: over the registration maximum → the weakest first-team players; over the
-foreign-player limit → the weakest foreigners; over the wage budget → the most expensive non-starters, never below
+foreign-player limit → the weakest foreigners; over the non-EU limit → the weakest non-EU players; short of the
+domestic minimum with too few open spots up to the target to sign the missing domestic players (a promoted club
+meeting a stricter league) → the weakest foreigners, to make room; over the wage budget → the most expensive non-starters, never below
 the minimum squad. Players on loan at the club and players without a contract are never listed.
 
 **Needs (`Needs`)**: every position should be covered by at least 2 first-team players (primary or secondary
@@ -163,14 +165,15 @@ position) — positional needs come first; then the squad is filled to the minim
 
 **Signings (`Plan`)**: for each need, the best eligible **listed** candidate (a free agent or another club's surplus):
 fits the needed position, fee within the cash (balance minus a 10% reserve), asking salary within the wage budget
-left, foreign and non-EU limits respected. A **free agent is
+left, foreign and non-EU limits respected; while the club is short of its domestic minimum, its last open needs take
+domestic players only. A **free agent is
 preferred** unless a player with a fee is better by more than 5 overall points. Offer: his asking salary, for 3 years
 (age ≤ 24), 1 year (age ≥ 32) or 2 years. Needs nobody affordable can fill are reported as unmet.
 
 **Upgrades (Step 19)**: after its needs, a club may buy **one** player (`MaxUpgrades`) who is not for sale when he
 beats its fifth-best player (the starting level) by at least 4 overall points (`UpgradeMargin`), costs at most half
 the cash left (`UpgradeCashShare`), fits the wage budget left and the foreign limits, and the squad stays within the
-target + 1. Best overall first, then the cheapest. His fee is what his club asks (with the starter or rotation
+target + 1, and no foreigner while the club is short of its domestic minimum. Best overall first, then the cheapest. His fee is what his club asks (with the starter or rotation
 premium of §2), so the selling club accepts.
 
 **The transfer window (`ITransferService.RunAiTransferWindowAsync(managedClubs)`)**:
@@ -183,8 +186,10 @@ premium of §2), so the selling club accepts.
    club wait for the career mode. A club whose registration deadline has passed skips its turn unless it is short of
    players, and then fills only up to its minimum. Free agents are signed through `IContractService.SignAsync`, the others through
    `BuyAsync` with the wage budget enforced. Refusals (a limit, a failed negotiation) are recorded, not thrown.
-3. Clubs still over the registration maximum release their weakest players by mutual agreement
-   (`IContractService.TerminateAsync`); a club still over its wage budget says so in the report.
+3. Clubs still over the registration maximum, the foreign-player limit or the non-EU limit release the weakest players
+   that break them (the `Surplus` order, without the wage pass and the domestic-minimum sales: an unsold foreigner is
+   kept rather than leave the squad short) by mutual agreement (`IContractService.TerminateAsync`);
+   a club still over its wage budget says so in the report.
 
 The `TransferWindowReport` lists, per club, its needs and every action taken. The market screen's
 *Run the AI transfer window* button runs it for every club but the chosen one.

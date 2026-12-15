@@ -1,6 +1,8 @@
 using Ebm.Domain.Clubs;
 using Ebm.Domain.Common;
 using Ebm.Domain.Competitions;
+using Ebm.Domain.Countries;
+using Ebm.Domain.Players;
 using Ebm.Domain.Rosters;
 using Ebm.Domain.Seasons;
 using Ebm.Domain.Transfers;
@@ -53,13 +55,74 @@ internal static class ClubSeason
     /// <summary>The club's registration window today, the fewest first-team players its competitions require and its first-team size.</summary>
     public static async Task<(RegistrationWindow Window, int MinPlayers, int FirstTeam)> RegistrationAsync(IServiceProvider services, ClubId clubId, DateOnly today, CancellationToken cancellationToken)
     {
+        var (window, rules, firstTeam) = await RegistrationStateAsync(services, clubId, today, cancellationToken).ConfigureAwait(false);
+        return (window, rules.MinPlayers, firstTeam.Count);
+    }
+
+    /// <summary>
+    /// Refuses to register a new first-team player at <paramref name="club"/> after its registration deadline, unless
+    /// the club is short of players, or when he would take the first team over a foreign or non-EU limit of its
+    /// competitions (docs/TRANSFERS.md §9, docs/ROSTER_RULES.md §4). A player joining the youth squad is not registered.
+    /// </summary>
+    public static async Task CheckRegistrationAsync(IServiceProvider services, Club club, Player player, DateOnly today, RosterRole joinAs, CancellationToken cancellationToken)
+    {
+        if (!joinAs.IsFirstTeam())
+        {
+            return;
+        }
+
+        var (window, rules, firstTeam) = await RegistrationStateAsync(services, club.Id, today, cancellationToken).ConfigureAwait(false);
+        if (!window.Allows(firstTeam.Count + 1, rules.MinPlayers))
+        {
+            throw new DomainException($"{club.Name} cannot register a new player: {window.Message}");
+        }
+
+        if (NationalityBreach(rules, club, player, await PlayersAsync(services, [.. firstTeam.Where(id => id != player.Id)], cancellationToken).ConfigureAwait(false), await EuEeaAsync(services, cancellationToken).ConfigureAwait(false)) is { } breach)
+        {
+            throw new DomainException($"{club.Name} cannot register {player.FullName}: {breach}");
+        }
+    }
+
+    /// <summary>Why <paramref name="player"/> cannot join <paramref name="firstTeam"/> under the nationality limits of <paramref name="rules"/>; <c>null</c> when he can.</summary>
+    public static string? NationalityBreach(SquadRules rules, Club club, Player player, IReadOnlyList<Player> firstTeam, IReadOnlySet<CountryId> euEea)
+    {
+        if (rules.MaxForeignPlayers is { } maxForeign && player.NationalityId != club.CountryId)
+        {
+            var foreign = firstTeam.Count(p => p.NationalityId != club.CountryId) + 1;
+            if (foreign > maxForeign)
+            {
+                return $"the first team would have {foreign} foreign players; at most {maxForeign} are allowed.";
+            }
+        }
+
+        if (rules.MaxNonEuPlayers is { } maxNonEu && IsNonEu(player, euEea))
+        {
+            var nonEu = firstTeam.Count(p => IsNonEu(p, euEea)) + 1;
+            if (nonEu > maxNonEu)
+            {
+                return $"the first team would have {nonEu} non-EU players; at most {maxNonEu} are allowed.";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Countries in the EU/EEA.</summary>
+    public static async Task<IReadOnlySet<CountryId>> EuEeaAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        (await Repo<Country, CountryId>(services).ListAsync(c => c.IsEuEea, cancellationToken).ConfigureAwait(false)).Select(c => c.Id).ToHashSet();
+
+    public static bool IsNonEu(Player player, IReadOnlySet<CountryId> euEea) => !player.HasNationality(euEea.Contains);
+
+    /// <summary>The window, the strictest squad rules of the club's competitions this season and its first-team players.</summary>
+    private static async Task<(RegistrationWindow Window, SquadRules Rules, List<PlayerId> FirstTeam)> RegistrationStateAsync(IServiceProvider services, ClubId clubId, DateOnly today, CancellationToken cancellationToken)
+    {
         var (members, _) = await ClubMembership.MembersOfAsync(services, clubId, today, cancellationToken).ConfigureAwait(false);
         var roles = (await Repo<RosterSpot, RosterSpotId>(services).ListAsync(s => s.ClubId == clubId, cancellationToken).ConfigureAwait(false))
             .ToDictionary(s => s.PlayerId, s => s.Role);
-        var firstTeam = members.Count(p => !roles.TryGetValue(p, out var role) || role.IsFirstTeam());
+        List<PlayerId> firstTeam = [.. members.Where(p => !roles.TryGetValue(p, out var role) || role.IsFirstTeam())];
         if (await CurrentAsync(services, today, cancellationToken).ConfigureAwait(false) is not { } season)
         {
-            return (RegistrationWindow.Open, SquadRules.Default.MinPlayers, firstTeam);
+            return (RegistrationWindow.Open, SquadRules.Default, firstTeam);
         }
 
         var entered = (await Repo<CompetitionParticipant, CompetitionParticipantId>(services)
@@ -70,27 +133,11 @@ internal static class ClubSeason
             .Select(c => (c.Name, c.ParseRules().Registration))
             .ToList();
         var window = RegistrationWindow.On(today, season.StartDate, season.EndDate, registrations);
-        var minPlayers = SquadRules.Strictest(registrations.Select(r => r.Registration.Squad)).MinPlayers; // Default only without competitions
-        return (window, minPlayers, firstTeam);
+        return (window, SquadRules.Strictest(registrations.Select(r => r.Registration.Squad)), firstTeam); // Default only without competitions
     }
 
-    /// <summary>
-    /// Refuses to register a new first-team player at <paramref name="club"/> after its registration deadline, unless
-    /// the club is short of players (docs/TRANSFERS.md §9). A player joining the youth squad is not registered.
-    /// </summary>
-    public static async Task CheckRegistrationAsync(IServiceProvider services, Club club, DateOnly today, RosterRole joinAs, CancellationToken cancellationToken)
-    {
-        if (!joinAs.IsFirstTeam())
-        {
-            return;
-        }
-
-        var (window, minPlayers, firstTeam) = await RegistrationAsync(services, club.Id, today, cancellationToken).ConfigureAwait(false);
-        if (!window.Allows(firstTeam + 1, minPlayers))
-        {
-            throw new DomainException($"{club.Name} cannot register a new player: {window.Message}");
-        }
-    }
+    private static async Task<IReadOnlyList<Player>> PlayersAsync(IServiceProvider services, List<PlayerId> ids, CancellationToken cancellationToken) =>
+        await Repo<Player, PlayerId>(services).ListAsync(p => ids.Contains(p.Id), cancellationToken).ConfigureAwait(false);
 
     private static IRepository<TEntity, TId> Repo<TEntity, TId>(IServiceProvider services)
         where TEntity : Entity<TId>

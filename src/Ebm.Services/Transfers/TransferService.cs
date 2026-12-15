@@ -596,7 +596,9 @@ internal sealed class TransferService : ITransferService
             reports[club.Id] = report;
         }
 
-        // Surplus nobody bought: squads over the registration limit release their weakest players.
+        // Surplus nobody bought: squads over the registration limits (size, foreign and non-EU players) release the
+        // weakest players that break them. Foreigners listed to make room for domestic players are kept when unsold: releasing
+        // them would only leave the squad short.
         foreach (var club in aiClubs)
         {
             var report = reports[club.Id];
@@ -612,8 +614,7 @@ internal sealed class TransferService : ITransferService
             }
 
             var situation = Situation(market, market.Clubs[club.Id], roster);
-            var excess = situation.FirstTeam.Count - situation.Rules.MaxPlayers;
-            foreach (var weakest in situation.FirstTeam.OrderBy(m => m.Overall).ThenByDescending(m => m.Salary).Take(Math.Max(0, excess)))
+            foreach (var (weakest, reason) in _recruiter.Surplus(situation with { WageBudget = long.MaxValue, Rules = situation.Rules with { MinDomesticPlayers = 0 } }))
             {
                 var contract = market.RunningContractAt(weakest.PlayerId, club.Id);
                 if (contract is null || contract.Status != ContractStatus.Active)
@@ -625,7 +626,7 @@ internal sealed class TransferService : ITransferService
                 try
                 {
                     var paid = await _contracts.TerminateAsync(contract.Id, TerminationKind.MutualAgreement, null, cancellationToken).ConfigureAwait(false);
-                    report.Actions.Add($"Released {weakest.Name} by mutual agreement for € {paid:N0} (squad over the limit of {situation.Rules.MaxPlayers}).");
+                    report.Actions.Add($"Released {weakest.Name} by mutual agreement for € {paid:N0} ({reason}).");
                     report.Transactions++;
                 }
                 catch (DomainException ex)
@@ -683,7 +684,7 @@ internal sealed class TransferService : ITransferService
             throw new DomainException($"{club.Name} cannot pay € {cash:N0}: its balance is € {club.Balance:N0}.");
         }
 
-        await ClubSeason.CheckRegistrationAsync(market.Data.Services, club, market.Today, joinAs, cancellationToken).ConfigureAwait(false);
+        await ClubSeason.CheckRegistrationAsync(market.Data.Services, club, player, market.Today, joinAs, cancellationToken).ConfigureAwait(false);
 
         // Only the problems the newcomer causes count: a squad that was already short or had no lineup stays the club's business.
         var roster = await _clubs.GetRosterAsync(club.Id, cancellationToken).ConfigureAwait(false)

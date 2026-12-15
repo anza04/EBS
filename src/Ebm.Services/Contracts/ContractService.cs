@@ -276,7 +276,7 @@ internal sealed class ContractService : IContractService
         var joins = contract.IsRunningOn(data.Today) && current != clubId;
         if (joins)
         {
-            await ClubSeason.CheckRegistrationAsync(scope.ServiceProvider, club, data.Today, joinAs, cancellationToken).ConfigureAwait(false);
+            await ClubSeason.CheckRegistrationAsync(scope.ServiceProvider, club, player, data.Today, joinAs, cancellationToken).ConfigureAwait(false);
         }
 
         data.Contracts.Add(contract);

@@ -3,6 +3,7 @@ using Ebm.Domain.Clubs;
 using Ebm.Domain.Common;
 using Ebm.Domain.Competitions;
 using Ebm.Domain.Contracts;
+using Ebm.Domain.Countries;
 using Ebm.Domain.Development;
 using Ebm.Domain.Management;
 using Ebm.Domain.Players;
@@ -14,6 +15,7 @@ using Ebm.Services.Clubs;
 using Ebm.Services.Contracts;
 using Ebm.Services.Data;
 using Ebm.Services.Tactics;
+using Ebm.Services.Transfers;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Ebm.Services.Management;
@@ -233,6 +235,11 @@ internal sealed class ClubManagementService(
         var pool = await contracts.GetFreeAgentsAsync(cancellationToken).ConfigureAwait(false);
         var taken = new HashSet<PlayerId>();
         var wageBills = await WageBillsAsync(today, cancellationToken).ConfigureAwait(false);
+        IReadOnlySet<CountryId> euEea;
+        using (var scope = scopes.CreateScope())
+        {
+            euEea = await ClubSeason.EuEeaAsync(scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
+        }
 
         var end = today.AddYears(1).AddDays(-1);
         foreach (var roster in await clubs.GetRostersAsync(shortOf, cancellationToken).ConfigureAwait(false))
@@ -246,16 +253,24 @@ internal sealed class ClubManagementService(
             // Demands are read once per player for this club (Step 34): after each signing the pool is searched again,
             // and reading demands is the expensive part (docs/AI_MANAGEMENT.md §4).
             var demands = new Dictionary<PlayerId, NegotiationOverview>();
+
+            // Only players the club may register: its competitions' foreign and non-EU limits (docs/ROSTER_RULES.md §4).
+            var rules = SquadRules.Strictest(roster.Registrations.Select(r => r.Rules));
+            var foreign = roster.FirstTeam.Count(p => p.IsForeign);
+            var nonEu = roster.FirstTeam.Count(p => p.IsNonEu);
+            bool Allowed(Player p) =>
+                (rules.MaxForeignPlayers is not { } maxForeign || p.NationalityId == roster.Club.CountryId || foreign < maxForeign)
+                && (rules.MaxNonEuPlayers is not { } maxNonEu || !ClubSeason.IsNonEu(p, euEea) || nonEu < maxNonEu);
             while (missing > 0)
             {
                 // The best free agent whose salary fits the wage budget left (and the balance); the cheapest one only
                 // while the club is below the squad minimum, even into debt, so it can field a team (docs/AI_MANAGEMENT.md).
-                var (pick, fallback) = await FindSigningAsync(clubId, pool, taken, demands, next, today, end, balance, room, cancellationToken).ConfigureAwait(false);
+                var (pick, fallback) = await FindSigningAsync(clubId, pool, taken, Allowed, demands, next, today, end, balance, room, cancellationToken).ConfigureAwait(false);
                 var below = firstTeam < SquadRules.Default.MinPlayers;
                 if (pick is null && below && next > 0)
                 {
                     // The cheapest player may be among those skipped before the last signing.
-                    (_, fallback) = await FindSigningAsync(clubId, pool, taken, demands, 0, today, end, balance, room, cancellationToken).ConfigureAwait(false);
+                    (_, fallback) = await FindSigningAsync(clubId, pool, taken, Allowed, demands, 0, today, end, balance, room, cancellationToken).ConfigureAwait(false);
                 }
                 if ((pick ?? (below ? fallback : null)) is not { } choice)
                 {
@@ -274,6 +289,8 @@ internal sealed class ClubManagementService(
                 }
 
                 taken.Add(playerId);
+                foreign += pool[choice.Index].Player.NationalityId != roster.Club.CountryId ? 1 : 0;
+                nonEu += ClubSeason.IsNonEu(pool[choice.Index].Player, euEea) ? 1 : 0;
                 balance -= choice.Terms.AnnualSalary;
                 room -= choice.Terms.AnnualSalary;
                 firstTeam++;
@@ -295,6 +312,7 @@ internal sealed class ClubManagementService(
         ClubId clubId,
         IReadOnlyList<FreeAgent> pool,
         HashSet<PlayerId> taken,
+        Func<Player, bool> allowed,
         Dictionary<PlayerId, NegotiationOverview> known,
         int from,
         DateOnly today,
@@ -310,7 +328,7 @@ internal sealed class ClubManagementService(
             List<int> chunk = [];
             for (var j = next; j < pool.Count && chunk.Count < NegotiationChunk; j++)
             {
-                if (!taken.Contains(pool[j].Player.Id))
+                if (!taken.Contains(pool[j].Player.Id) && allowed(pool[j].Player))
                 {
                     chunk.Add(j);
                 }
