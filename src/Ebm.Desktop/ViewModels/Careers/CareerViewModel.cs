@@ -248,6 +248,7 @@ public sealed partial class CareerViewModel : ObservableObject
         {
             CalendarStop.UserMatch => $"{report.Days.Count} day(s) played: your club plays today. Play the match here or live in the Matches tab.",
             CalendarStop.SeasonComplete => "The season is complete. Review the final standings, then start the next season.",
+            CalendarStop.Sacked => "You have been sacked! Open the Office to choose one of your job offers.",
             _ => $"{report.Days.Count} day(s) played.",
         };
     });

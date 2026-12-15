@@ -49,6 +49,10 @@ public sealed class InboxCard
         InboxKind.UnhappyPlayer => "",
         InboxKind.OverWageBudget => "",
         InboxKind.RegistrationDeadline => "",
+        InboxKind.PressConference => "",
+        InboxKind.BoardWarning => "",
+        InboxKind.JobOffer => "",
+        InboxKind.PromiseDue => "",
         _ => "",
     };
 
@@ -63,6 +67,8 @@ public sealed class InboxCard
         InboxAction.OpenMedical => "Medical room",
         InboxAction.OpenDressingRoom => "Dressing room",
         InboxAction.OpenFinances => "Finances",
+        InboxAction.OpenOffice => "Office",
+        InboxAction.OpenAcademy => "Youth academy",
         _ => "Transfer market",
     };
 }
@@ -173,6 +179,8 @@ public sealed partial class CareerViewModel
                     InboxAction.OpenMedical => Screen.Medical,
                     InboxAction.OpenDressingRoom => Screen.DressingRoom,
                     InboxAction.OpenFinances => Screen.Finances,
+                    InboxAction.OpenOffice => Screen.Office,
+                    InboxAction.OpenAcademy => Screen.YouthAcademy,
                     _ => Screen.TransferMarket,
                 });
                 return null;

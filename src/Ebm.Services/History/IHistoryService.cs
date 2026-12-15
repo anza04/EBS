@@ -24,7 +24,7 @@ public interface IHistoryService
     /// Every club's academy produces its youth players (youth squad, youth contract); AI clubs (not in
     /// <paramref name="managedClubs"/>) promote youth players who are good enough to the first team.
     /// </summary>
-    Task<YouthIntake> ProcessYouthIntakeAsync(DateOnly date, IReadOnlyCollection<ClubId> managedClubs, CancellationToken cancellationToken = default);
+    Task<YouthIntake> ProcessYouthIntakeAsync(DateOnly date, IReadOnlyCollection<ClubId> managedClubs, CancellationToken cancellationToken = default, IReadOnlyDictionary<ClubId, Domain.Development.AcademyLevel>? academies = null);
 
     /// <summary>A player's career, retired players included; <c>null</c> for an unknown player.</summary>
     Task<PlayerCareer?> GetPlayerCareerAsync(PlayerId playerId, CancellationToken cancellationToken = default);

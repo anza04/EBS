@@ -6,6 +6,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Manager's office (docs/OFFICE.md): board confidence that moves with results, the table, the wage bill and your
+  press answers; season objectives (league target, finances, youth minutes); the sack after six games in charge at 10
+  or below; manager reputation; job offers after the sack or when things go well, with a move to the new club.
+- Press conferences before and after every game of your club (docs/OFFICE.md §4): questions from the situation
+  (derby, big game, streaks, your job, an unhappy player, a heavy loss), answers in different tones with visible
+  effects on morale, the opponent, the board and your reputation.
+- One-on-one talks in the dressing room (docs/OFFICE.md §5): praise, reassure, demand more, or promise minutes;
+  promises are reviewed after four weeks, and broken ones hurt the player, the squad and your credibility.
+- Opponent scouting report and game plan in the match centre (docs/MATCH_ENGINE.md §13): two focus points with a
+  real trade-off each, the assistant's recommendation, a half-time check and a post-game verdict.
+- Referees (docs/MATCH_ENGINE.md §14): stable crews with strictness, home bias and temper; technical fouls; argue a
+  call once a quarter in live games.
+- Youth academy screen (docs/OFFICE.md §6): academy budget level (cost against intake, potential and growth), promote
+  and send down, veteran mentors, and a yearly youth cup on 15 April.
+- Inbox cards for the press conference, board warnings and the sack, job offers and promises falling due.
 - Home-screen inbox (docs/INBOX.md): on the career screen, cards with shortcuts for the decisions waiting at your
   club — game day (play live in the match centre or simulate), new injuries and returns (assistant rotation or the
   tactics screen), a short squad, expiring contracts, unhappy players, the wage budget and the registration deadline.

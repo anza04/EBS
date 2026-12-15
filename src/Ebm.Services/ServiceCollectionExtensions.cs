@@ -6,6 +6,7 @@ using Ebm.Domain.Players.Ratings;
 using Ebm.Domain.Scouting;
 using Ebm.Domain.Transfers;
 using Ebm.Services.Inbox;
+using Ebm.Services.Office;
 using Ebm.Services.Careers;
 using Ebm.Services.Clubs;
 using Ebm.Services.Competitions;
@@ -66,12 +67,16 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IFinanceService, FinanceService>();
         services.TryAddSingleton<ITacticsService, TacticsService>();
         services.TryAddSingleton<IChemistryService, ChemistryService>();
+        services.TryAddSingleton<IGamePlanService, GamePlanService>();
         services.TryAddSingleton<IMatchService, MatchService>();
         services.TryAddSingleton<INewsService, NewsService>();
         services.TryAddSingleton<IHistoryService, HistoryService>();
         services.TryAddSingleton<IClubManagementService, ClubManagementService>();
         services.TryAddSingleton<ICareerService, CareerService>();
         services.TryAddSingleton<IInboxService, InboxService>();
+        services.TryAddSingleton(new OfficeOptions());
+        services.TryAddSingleton<IOfficeService, OfficeService>();
+        services.TryAddSingleton<IAcademyService, AcademyService>();
 
         return services;
     }

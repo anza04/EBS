@@ -477,3 +477,36 @@ city derby (same `Club.City`), first against second, the playoff race (within on
 place, either side of it), revenge (last meeting this season lost by 12+), and streaks of four wins or losses. Each
 stake has a headline for the pre-game card and a reminder that the commentary calls at the start of the fourth
 quarter (first stake) and when clutch time begins (second). Instant simulations skip it.
+
+## 13. Opponent scouting and the game plan (`GamePlan`, `MatchSimulation.Plans.cs`)
+Before a game the match centre shows a scouting report on the opponent (`OpponentReport`: their record this season,
+points scored and allowed, three-point share and accuracy, two-point accuracy, offensive rebounds, free throws and
+leading scorers). The assistant recommends a plan (`GamePlans.Recommend`); the manager can pick up to two points:
+
+| Focus | Helps | Costs |
+|---|---|---|
+| Stop their star | The star's usage ×(1 − 0.25 × power), at least ×0.5; his make chance −3.5 points × power | Everyone else +0.6 points |
+| Protect the paint | Their rim/post attempts −15 %, make chance −2 points | Their threes +12 % |
+| Run them off the line | Their threes −20 %, make chance −1.5 points | Rim/post and mid-range attempts +10 % |
+| Crash the glass | Own offensive rebound chance +5 points | Their fast breaks +5 points |
+| Push in transition | Fast breaks +8 points, possessions 8 % shorter | Turnovers +5 % |
+
+Power is `0.6 + 0.6 × head coach's tactical knowledge / 100` (0.6 to 1.2). Paint and line cannot be chosen together;
+"Stop their star" needs a star. An empty plan changes nothing and draws no random numbers. The career club uses the
+recommended plan when the manager does not choose one; AI clubs play without a plan. Chosen plans last for the session
+(not saved). At half-time the commentary says how the plan is going; after the game the report judges each point
+(`GamePlans.Review`).
+
+## 14. Referees (`Referees`, `RefereeCrew`)
+Each country has a pool of 12 referees (`Referees.Pool`, stable per country), and every fixture gets a crew of three
+(`Referees.Crew`, stable per fixture). Each referee has a strictness (−1 to 1), a home bias (0 to 1) and a temper (0 to 1).
+The crew averages them:
+
+- **Foul calls** ×(1 + 0.18 × strictness); away defenders ×(1 + 0.1 × bias), home defenders ×(1 − 0.05 × bias).
+- **Technical fouls**: after a foul, a chance of `0.01 × (0.5 + 1.5 × temper)` that the fouler gets a technical
+  (one free throw for the other side).
+- **Arguing the call** (live, once a period, only with a crew): with chance `0.2 + 0.5 × temper` it earns a technical, which fires the team up (+1.5 points make chance and
+  0.2 momentum for six possessions); otherwise the next six possessions bring make-up calls (the opponent's foul chance ×1.25).
+
+Without a crew (`RefereeCrew.Neutral`: unit tests, old setups) none of this applies and no random numbers are drawn.
+The pre-game card names the crew and its tendency.

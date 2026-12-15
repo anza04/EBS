@@ -36,7 +36,11 @@ public sealed record DevelopmentInput(
     int MinutesThisWeek,
     TrainingConditions Training,
     int? DivisionLevel,
-    bool International);
+    bool International)
+{
+    /// <summary>Growth factor from the youth academy and a mentor (docs/OFFICE.md §6); 1 changes nothing.</summary>
+    public double Boost { get; init; } = 1;
+}
 
 /// <summary>One week of development: the new attributes and the experience gained.</summary>
 public sealed record DevelopmentStep(PlayerAttributes Attributes, int ExperienceGain, int LeadershipGain);
@@ -174,7 +178,8 @@ public sealed class PlayerDevelopment
             * PlayingTimeFactor(input.PlayingTimeShare)
             * CompetitionFactor(input.DivisionLevel, input.International)
             * ProfessionalismFactor(input.Attributes.WorkRate)
-            * ConditionFactor(input.Injury, input.Fitness);
+            * ConditionFactor(input.Injury, input.Fitness)
+            * input.Boost;
     }
 
     /// <summary>Expected overall decline per year from age.</summary>

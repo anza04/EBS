@@ -3,6 +3,8 @@
                     xmlns:ch="clr-namespace:Ebm.Desktop.ViewModels.Chemistry">
   <!-- Dressing room (Step 26). Uses the tokens from Shell.xaml and the styles from Editor.xaml. -->
 
+  <BooleanToVisibilityConverter x:Key="DressingRoom.Visible" />
+
   <DataTemplate DataType="{x:Type ch:DressingRoomViewModel}">
     <DockPanel Margin="16">
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
@@ -17,13 +19,41 @@
                      Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
       </Border>
+      <!-- One-on-one talks (docs/OFFICE.md §5). -->
+      <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Padding="12" Margin="0,12,0,0"
+              Visibility="{Binding CanTalkToPlayers, Converter={StaticResource DressingRoom.Visible}}">
+        <StackPanel>
+          <TextBlock Text="Talk to a player" Style="{StaticResource Text.Title}" />
+          <TextBlock Text="{Binding TalkInfo}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,2,0,6" />
+          <WrapPanel>
+            <Button Content="Praise his form" Command="{Binding PraiseCommand}" Style="{StaticResource Button.Secondary}" Margin="0,0,6,6" ToolTip="Works when he is playing well." />
+            <Button Content="Reassure him" Command="{Binding ReassureCommand}" Style="{StaticResource Button.Secondary}" Margin="0,0,6,6" ToolTip="Works when he is low." />
+            <Button Content="Demand more" Command="{Binding DemandCommand}" Style="{StaticResource Button.Secondary}" Margin="0,0,18,6" ToolTip="Hard workers take up the challenge; others sulk." />
+            <TextBlock Text="Promise" Style="{StaticResource Text.Label}" VerticalAlignment="Center" Margin="0,0,6,6" />
+            <ComboBox ItemsSource="{Binding PromiseChoices}" SelectedItem="{Binding PromiseMinutes}" Width="64" Margin="0,0,6,6" />
+            <Button Content="minutes a game" Command="{Binding PromiseCommand}" Style="{StaticResource Button.Secondary}" Margin="0,0,6,6"
+                    ToolTip="A big lift now; reviewed after four weeks. Broken promises hurt him, the squad, and the next promise you make." />
+          </WrapPanel>
+          <TextBlock Text="{Binding TalkReply}" FontStyle="Italic" TextWrapping="Wrap">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsTalkError}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource Brush.Error}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+        </StackPanel>
+      </Border>
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="3*" />
           <RowDefinition Height="Auto" />
           <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <DataGrid Grid.Row="0" ItemsSource="{Binding Players}" Style="{StaticResource Editor.Grid}" IsReadOnly="True">
+        <DataGrid Grid.Row="0" ItemsSource="{Binding Players}" SelectedItem="{Binding SelectedPlayer}" Style="{StaticResource Editor.Grid}" IsReadOnly="True">
           <DataGrid.Columns>
             <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="43" />
             <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="*" MinWidth="160" />

@@ -7,6 +7,7 @@ using Ebm.Services.Chemistry;
 using Ebm.Services.Contracts;
 using Ebm.Services.Management;
 using Ebm.Services.Medical;
+using Ebm.Services.Office;
 using Ebm.Services.Transfers;
 
 namespace Ebm.Services.Inbox;
@@ -18,7 +19,8 @@ internal sealed class InboxService(
     IChemistryService chemistry,
     ITransferService transfers,
     IClubManagementService management,
-    GameClock clock) : IInboxService
+    GameClock clock,
+    IOfficeService? office = null) : IInboxService
 {
     /// <summary>Days an injury or a return stays in the inbox.</summary>
     public const int RecentDays = 7;
@@ -76,7 +78,67 @@ internal sealed class InboxService(
                 [InboxAction.OpenTransferMarket]));
         }
 
+        if (office is not null)
+        {
+            await OfficeAsync(office, today, items, cancellationToken).ConfigureAwait(false);
+        }
+
         return [.. items.OrderBy(i => i.Priority).ThenBy(i => i.Kind)];
+    }
+
+    /// <summary>The office (docs/OFFICE.md): the sack or the board's warning, job offers, the press conference, promises falling due.</summary>
+    private static async Task OfficeAsync(IOfficeService office, DateOnly today, List<InboxItem> items, CancellationToken cancellationToken)
+    {
+        if (await office.GetBoardAsync(cancellationToken).ConfigureAwait(false) is { } board)
+        {
+            if (board.Career.IsSacked)
+            {
+                items.Add(new InboxItem("sacked", InboxKind.BoardWarning, InboxPriority.High, "You have been sacked", "The board has lost faith in you. Choose one of your job offers to carry on.", [InboxAction.OpenOffice]));
+            }
+            else if (board.IsAtRisk)
+            {
+                items.Add(new InboxItem($"board:{board.Confidence / 5}", InboxKind.BoardWarning, InboxPriority.High, "The board is losing patience", $"Board confidence is down to {board.Confidence}/100. Results are needed, and soon.", [InboxAction.OpenOffice]));
+            }
+        }
+
+        var offers = await office.GetJobOffersAsync(cancellationToken).ConfigureAwait(false);
+        if (offers.Count > 0)
+        {
+            items.Add(new InboxItem(
+                $"offers:{string.Join(',', offers.Select(o => o.Offer.Id))}",
+                InboxKind.JobOffer,
+                InboxPriority.Normal,
+                offers.Count == 1 ? $"Job offer from {offers[0].Club.Name}" : $"{offers.Count} job offers",
+                string.Join(" ", offers.Select(o => o.Offer.Reason)),
+                [InboxAction.OpenOffice]));
+        }
+
+        if (await office.GetPressConferenceAsync(cancellationToken).ConfigureAwait(false) is { } press)
+        {
+            items.Add(new InboxItem(
+                $"press:{press.FixtureId}:{press.Moment}:{press.Questions.Count}",
+                InboxKind.PressConference,
+                InboxPriority.Normal,
+                press.Moment == Domain.Office.PressMoment.PreMatch ? "The press is waiting before the game" : "Post-game press conference",
+                $"{press.Questions.Count} question{(press.Questions.Count == 1 ? string.Empty : "s")}: \"{press.Questions[0].Question}\"",
+                [InboxAction.OpenOffice]));
+        }
+
+        foreach (var promise in (await office.GetPromisesAsync(cancellationToken).ConfigureAwait(false)).Where(p => p.Talk.DueOn is { } due && due.DayNumber - today.DayNumber <= DeadlineDays))
+        {
+            var played = promise.MinutesSince is { } m ? $"he is playing {m:0.0}" : "he has not played yet";
+            items.Add(new InboxItem(
+                $"promise:{promise.Talk.Id}",
+                InboxKind.PromiseDue,
+                InboxPriority.Low,
+                $"Promise to {promise.Player} falls due",
+                $"You promised him {promise.Talk.PromisedMinutes} minutes a game until {Day(promise.Talk.DueOn!.Value)}; {played}.",
+                [InboxAction.OpenTactics, InboxAction.OpenDressingRoom])
+            {
+                PlayerId = promise.Talk.PlayerId,
+                PlayerName = promise.Player,
+            });
+        }
     }
 
     public async Task<bool> AutoAdjustLineupAsync(ClubId clubId, CancellationToken cancellationToken = default) =>

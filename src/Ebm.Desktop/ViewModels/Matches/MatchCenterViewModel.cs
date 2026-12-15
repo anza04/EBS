@@ -412,6 +412,8 @@ public sealed partial class MatchCenterViewModel : ObservableObject
         ClearMomentum();
         _preview = null;
         ClearPreviewCard();
+        ShowPlan = false;
+        RefereesText = string.Empty;
         _tracker = null;
         Court.Clear();
         Message = null;
@@ -449,6 +451,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
             HomeTactics = TacticsText(_preview.Home.Tactics);
             AwayTactics = TacticsText(_preview.Away.Tactics);
             FillPreviewCard(_preview);
+            await LoadPlanAsync();
             return null;
         });
     }
@@ -518,6 +521,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
         InProgress = true;
         SelectedView = 7;
         Report = [];
+        _planReview = [];
         sim.Step();
         UpdateLive();
         return null;
@@ -664,6 +668,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
     {
         // The result is saved as soon as the match ends; the final live view (play-by-play, quarters) stays on screen.
         await _matches.SaveAsync(session);
+        await ReviewPlanAsync(session);
         await _reloadAll();
         await LoadFixturesAsync();
         InProgress = false;
@@ -723,6 +728,11 @@ public sealed partial class MatchCenterViewModel : ObservableObject
             sim.Lines(TeamSide.Away).Select(l => (l.Player.FullName, l.ToBoxScore())),
             Quarters(sim),
             sim.TacticalNotes);
+        if (_planReview.Count > 0)
+        {
+            Report = [.. Report, .. _planReview];
+        }
+
         if (ManagedTeam is { } side)
         {
             OnCourt = [.. sim.OnCourt(side).Select(l => new Option<PlayerId>(l.Player.Id, $"{l.Player.FullName} · {l.Energy:0}% · {l.PersonalFouls} PF"))];
@@ -736,6 +746,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
         UpdatePlayerOfGame(sim);
         UpdateMomentum(sim);
         UpdateTalks(sim);
+        UpdateArgue(sim);
         UpdateClutch(sim);
         UpdateDecision(sim);
     }

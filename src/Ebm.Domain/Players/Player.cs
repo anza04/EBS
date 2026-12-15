@@ -313,5 +313,8 @@ public sealed class Player : Entity<PlayerId>
     }
 
     /// <summary>Sets match fitness (0–100), keeping the rest of the condition.</summary>
+    /// <summary>Moves morale by <paramref name="points"/>, kept within the rating range (press conferences, talks: docs/OFFICE.md).</summary>
+    public void ChangeMorale(int points) => Morale = Math.Clamp(Morale + points, MinRating, MaxRating);
+
     public void UpdateFitness(int fitness) => Fitness = Guard.Range(fitness, MinFitness, MaxFitness, "Fitness");
 }

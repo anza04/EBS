@@ -20,6 +20,7 @@ public sealed class Career : Entity<CareerId>
         SeasonId = Guard.Required(seasonId, nameof(seasonId));
         StartDate = startDate;
         CurrentDate = startDate;
+        JoinedClubOn = startDate;
     }
 
     private Career()
@@ -49,6 +50,41 @@ public sealed class Career : Entity<CareerId>
     public bool AssistantManages { get; private set; }
 
     public void SetAssistant(bool manages) => AssistantManages = manages;
+
+    /// <summary>The board's confidence in the manager, 0–100 (docs/OFFICE.md §1). At <see cref="Office.BoardRules.SackThreshold"/> or below he is sacked.</summary>
+    public int BoardConfidence { get; private set; } = Office.BoardRules.StartConfidence;
+
+    /// <summary>The manager's own reputation, 1–100: what clubs offering him a job look at (docs/OFFICE.md §3).</summary>
+    public int ManagerReputation { get; private set; } = Office.BoardRules.StartReputation;
+
+    /// <summary>The day the manager took charge of the current club.</summary>
+    public DateOnly JoinedClubOn { get; private set; }
+
+    /// <summary>Sacked: the calendar waits until the manager accepts one of his job offers.</summary>
+    public bool IsSacked { get; private set; }
+
+    /// <summary>What the club spends on its youth academy (docs/OFFICE.md §6); reset to standard at a new club.</summary>
+    public Development.AcademyLevel AcademyLevel { get; private set; } = Development.AcademyLevel.Standard;
+
+    public void ChangeConfidence(int points) => BoardConfidence = Math.Clamp(BoardConfidence + points, 0, 100);
+
+    public void SetConfidence(int confidence) => BoardConfidence = Math.Clamp(confidence, 0, 100);
+
+    public void ChangeReputation(int points) => ManagerReputation = Math.Clamp(ManagerReputation + points, Club.MinReputation, Club.MaxReputation);
+
+    public void SetAcademyLevel(Development.AcademyLevel level) => AcademyLevel = Guard.Defined(level, "Academy level");
+
+    public void Sack() => IsSacked = true;
+
+    /// <summary>Takes over another club from today: fresh board confidence and a standard academy.</summary>
+    public void JoinClub(ClubId clubId)
+    {
+        ClubId = Guard.Required(clubId, nameof(clubId));
+        JoinedClubOn = CurrentDate;
+        IsSacked = false;
+        BoardConfidence = Office.BoardRules.StartConfidence;
+        AcademyLevel = Development.AcademyLevel.Standard;
+    }
 
     public void MoveTo(DateOnly date)
     {

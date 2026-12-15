@@ -130,6 +130,20 @@ public sealed partial class MatchSimulation
 
         public TeamTalk? Talk { get; set; }
 
+        /// <summary>The coach's game plan (§13) and the opponent it means to stop.</summary>
+        public GamePlan Plan { get; set; } = GamePlan.None;
+
+        public Runner? PlanStar { get; set; }
+
+        /// <summary>Period in which the coach last argued with the referees (§14); 0 = never.</summary>
+        public int ArguedPeriod { get; set; }
+
+        /// <summary>Fired up by a bench technical until the team has played this many possessions.</summary>
+        public int FiredUpUntil { get; set; }
+
+        /// <summary>The referees lean this team's way until it has played this many possessions.</summary>
+        public int MakeupUntil { get; set; }
+
         /// <summary>The opponent a <see cref="TeamTalk.LockDown"/> talk targets.</summary>
         public Runner? TalkTarget { get; set; }
 

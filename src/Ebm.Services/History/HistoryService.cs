@@ -4,6 +4,7 @@ using Ebm.Domain.Clubs;
 using Ebm.Domain.Common;
 using Ebm.Domain.Competitions;
 using Ebm.Domain.Contracts;
+using Ebm.Domain.Development;
 using Ebm.Domain.History;
 using Ebm.Domain.Management;
 using Ebm.Domain.Matches;
@@ -145,7 +146,7 @@ internal sealed class HistoryService(IServiceScopeFactory scopes, ICompetitionSe
         return new(newInductees, newCoaches);
     }
 
-    public async Task<YouthIntake> ProcessYouthIntakeAsync(DateOnly date, IReadOnlyCollection<ClubId> managedClubs, CancellationToken cancellationToken = default)
+    public async Task<YouthIntake> ProcessYouthIntakeAsync(DateOnly date, IReadOnlyCollection<ClubId> managedClubs, CancellationToken cancellationToken = default, IReadOnlyDictionary<ClubId, AcademyLevel>? academies = null)
     {
         ArgumentNullException.ThrowIfNull(managedClubs);
         using var scope = scopes.CreateScope();
@@ -174,9 +175,12 @@ internal sealed class HistoryService(IServiceScopeFactory scopes, ICompetitionSe
         {
             var random = new Random(ScoutingRules.StableSeed(club.Id.Value, Guid.Empty, date.DayNumber));
             var names = pools.GetValueOrDefault(club.CountryId) ?? pools.Values.OrderByDescending(p => p.FirstNames.Count).First();
-            for (var i = 0; i < HistoryRules.IntakeSize(club.Reputation); i++)
+            // The career club's academy level (docs/OFFICE.md §6) changes the intake's size and potential.
+            var level = academies?.GetValueOrDefault(club.Id, AcademyLevel.Standard) ?? AcademyLevel.Standard;
+            for (var i = 0; i < AcademyRules.IntakeSize(level, HistoryRules.IntakeSize(club.Reputation)); i++)
             {
                 var (quality, potential) = HistoryRules.Prospect(club.Reputation, random);
+                potential = Math.Clamp(potential + AcademyRules.PotentialBonus(level), quality, 95);
                 var player = generator.CreateYouth(names, generator.NextPosition(), date, (f, l, d) => taken.Contains(DuplicateKeys.Player(f, l, d)), club.Id, HistoryRules.YouthAge, quality, potential);
                 taken.Add(DuplicateKeys.Of(player));
                 playerRepo.Add(player);

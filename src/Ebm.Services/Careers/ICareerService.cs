@@ -15,6 +15,7 @@ using Ebm.Services.Scouting;
 using Ebm.Services.Transfers;
 
 using Ebm.Services.Contracts;
+using Ebm.Services.Office;
 
 namespace Ebm.Services.Careers;
 
@@ -114,7 +115,14 @@ public sealed record GameDayReport(
     PromiseReview? Promises = null,
     ChemistryWeek? Chemistry = null,
     NewsDay? News = null,
-    WorldYear? World = null);
+    WorldYear? World = null)
+{
+    /// <summary>The manager's office: board confidence, sacking, offers, promises (docs/OFFICE.md).</summary>
+    public OfficeDay? Office { get; init; }
+
+    /// <summary>The youth cup, on the day it is played.</summary>
+    public Domain.Development.YouthCupResult? YouthCup { get; init; }
+}
 
 /// <summary>The yearly turn of the world on the season's last day: retirements' honours and the youth intake.</summary>
 public sealed record WorldYear(RetirementHistory Retirements, YouthIntake Youth);
@@ -125,6 +133,9 @@ public enum CalendarStop
     UserMatch,
     SeasonComplete,
     DayLimit,
+
+    /// <summary>The board sacked the manager: he must accept a job offer to go on.</summary>
+    Sacked,
 }
 
 /// <summary>The days processed by one <see cref="ICareerService.ContinueAsync"/> call.</summary>

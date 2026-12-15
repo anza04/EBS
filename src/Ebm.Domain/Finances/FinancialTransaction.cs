@@ -25,6 +25,9 @@ public enum FinanceCategory
     /// <summary>Arena upkeep (monthly) and matchday operations.</summary>
     ArenaCosts,
     TravelCosts,
+
+    /// <summary>The youth academy's running costs (docs/OFFICE.md §6).</summary>
+    YouthAcademy,
 }
 
 public readonly record struct FinancialTransactionId(Guid Value) : IEntityId<FinancialTransactionId>

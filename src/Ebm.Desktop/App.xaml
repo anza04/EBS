@@ -24,6 +24,7 @@
         <ResourceDictionary Source="Themes/Matches.xaml" />
         <ResourceDictionary Source="Themes/Statistics.xaml" />
         <ResourceDictionary Source="Themes/Careers.xaml" />
+        <ResourceDictionary Source="Themes/Office.xaml" />
         <ResourceDictionary Source="Themes/Saves.xaml" />
         <ResourceDictionary Source="Themes/Mods.xaml" />
       </ResourceDictionary.MergedDictionaries>

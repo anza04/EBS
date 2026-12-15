@@ -23,6 +23,7 @@ internal sealed class MatchService(
     ITacticsService tactics,
     IChemistryService chemistry,
     ICompetitionService competitions,
+    IGamePlanService plans,
     PlayerRatingCalculator calculator) : IMatchService
 {
     public async Task<IReadOnlyList<CompetitionSeason>> GetCompetitionSeasonsAsync(CancellationToken cancellationToken = default)
@@ -121,6 +122,7 @@ internal sealed class MatchService(
 
         var (margin, neutral) = await CupSetupAsync(preview.Fixture, cancellationToken).ConfigureAwait(false);
         var setup = new MatchSetup(preview.Home, preview.Away, seed ?? Random.Shared.Next()) { OvertimeMargin = margin, NeutralVenue = neutral, Date = preview.Fixture.Date, Stakes = preview.Stakes };
+        setup = await PrepareAsync(setup, preview.Fixture, cancellationToken).ConfigureAwait(false);
         return new MatchSession(preview.Fixture, preview.Competition, new MatchSimulation(setup, mode, calculator));
     }
 
@@ -170,7 +172,8 @@ internal sealed class MatchService(
         if (home is not null && away is not null)
         {
             var (margin, neutral) = await CupSetupAsync(fixture, cancellationToken).ConfigureAwait(false);
-            var simulation = new MatchSimulation(new MatchSetup(home, away, seed ?? Random.Shared.Next()) { OvertimeMargin = margin, NeutralVenue = neutral, Date = fixture.Date }, SimulationMode.Instant, calculator);
+            var setup = await PrepareAsync(new MatchSetup(home, away, seed ?? Random.Shared.Next()) { OvertimeMargin = margin, NeutralVenue = neutral, Date = fixture.Date }, fixture, cancellationToken).ConfigureAwait(false);
+            var simulation = new MatchSimulation(setup, SimulationMode.Instant, calculator);
             simulation.RunToEnd();
             return await SaveCoreAsync(new MatchSession(fixture, competition, simulation), cancellationToken).ConfigureAwait(false);
         }
@@ -352,6 +355,19 @@ internal sealed class MatchService(
         }
 
         return sheet with { Chemistry = (await chemistry.RateAsync(sheet, cancellationToken).ConfigureAwait(false)).Score, Coach = coach };
+    }
+
+    /// <summary>The sides' game plans, prepared as well as their head coaches know how, and the referees (docs/MATCH_ENGINE.md §13–14).</summary>
+    private async Task<MatchSetup> PrepareAsync(MatchSetup setup, Fixture fixture, CancellationToken cancellationToken)
+    {
+        var home = await plans.PlanForAsync(fixture, fixture.HomeClubId, cancellationToken).ConfigureAwait(false);
+        var away = await plans.PlanForAsync(fixture, fixture.AwayClubId, cancellationToken).ConfigureAwait(false);
+        return setup with
+        {
+            HomePlan = home.IsEmpty ? home : home with { Power = GamePlans.Power(setup.Home.Coach.TacticalKnowledge) },
+            AwayPlan = away.IsEmpty ? away : away with { Power = GamePlans.Power(setup.Away.Coach.TacticalKnowledge) },
+            Referees = await plans.RefereesAsync(fixture, cancellationToken).ConfigureAwait(false),
+        };
     }
 
     private static IRepository<TEntity, TId> Repo<TEntity, TId>(IServiceProvider services)

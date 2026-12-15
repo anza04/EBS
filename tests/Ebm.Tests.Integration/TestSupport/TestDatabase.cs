@@ -3,8 +3,10 @@ using Ebm.DataImport;
 using Ebm.Persistence;
 using Ebm.Services;
 using Ebm.Services.Data;
+using Ebm.Services.Office;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Ebm.Tests.Integration.TestSupport;
 
@@ -25,6 +27,9 @@ public sealed class TestDatabase : IAsyncDisposable
         }
 
         configure?.Invoke(services); // Registered first, so the game services' defaults (TryAdd) do not replace them.
+
+        // Tests that play seasons cover the calendar, not the board: no sack unless a test asks for it (docs/OFFICE.md §1).
+        services.TryAddSingleton(new OfficeOptions(BoardCanSack: false));
 
         _provider = services
             .AddLogging()

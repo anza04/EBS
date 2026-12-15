@@ -1,3 +1,4 @@
+using Ebm.Domain.Careers;
 using Ebm.Domain.Clubs;
 using Ebm.Domain.Common;
 using Ebm.Domain.Competitions;
@@ -6,6 +7,7 @@ using Ebm.Domain.Development;
 using Ebm.Domain.Matches;
 using Ebm.Domain.Players;
 using Ebm.Domain.Players.Ratings;
+using Ebm.Domain.Rosters;
 using Ebm.Domain.Scouting;
 using Ebm.Domain.Seasons;
 using Ebm.Domain.Staff;
@@ -116,10 +118,11 @@ internal sealed class DevelopmentService(
         var s = scope.ServiceProvider;
         var world = await World.LoadAsync(s, today, null, cancellationToken).ConfigureAwait(false);
         int developed = 0, improved = 0, declined = 0;
+        var boosts = await AcademyBoostsAsync(s, world.Players, world.Members, cancellationToken).ConfigureAwait(false);
         foreach (var player in world.Players)
         {
             var before = calculator.Evaluate(player).Overall;
-            var input = world.Input(player, before, null);
+            var input = world.Input(player, before, null) with { Boost = boosts.GetValueOrDefault(player.Id, 1) };
             var random = new Random(ScoutingRules.StableSeed(player.Id.Value, Guid.Empty, today.DayNumber));
             var step = engine.Week(input, random, PlayerDevelopment.SeasonLuck(player.Id, world.SeasonYear));
             var attributes = step.LeadershipGain > 0
@@ -140,6 +143,36 @@ internal sealed class DevelopmentService(
 
         await s.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return new DevelopmentDay(fitnessChanged, developed, improved, declined, hired);
+    }
+
+    /// <summary>
+    /// Growth factors of the career club's youth squad (its academy level) and of every mentored player (docs/OFFICE.md §6).
+    /// </summary>
+    private static async Task<Dictionary<PlayerId, double>> AcademyBoostsAsync(IServiceProvider s, IReadOnlyList<Player> players, Dictionary<PlayerId, ClubId> members, CancellationToken cancellationToken)
+    {
+        Dictionary<PlayerId, double> boosts = [];
+        var career = (await s.GetRequiredService<IRepository<Career, CareerId>>().ListUntrackedAsync(null, cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+        if (career is not null && AcademyRules.YouthGrowth(career.AcademyLevel) is var growth && growth != 1)
+        {
+            foreach (var spot in await s.GetRequiredService<IRepository<RosterSpot, RosterSpotId>>().ListUntrackedAsync(x => x.ClubId == career.ClubId && x.Role == RosterRole.Youth, cancellationToken).ConfigureAwait(false))
+            {
+                boosts[spot.PlayerId] = growth;
+            }
+        }
+
+        var mentorships = await s.GetRequiredService<IRepository<Mentorship, MentorshipId>>().ListUntrackedAsync(m => m.EndDate == null, cancellationToken).ConfigureAwait(false);
+        if (mentorships.Count > 0)
+        {
+            var byId = players.ToDictionary(p => p.Id);
+            // Both must still be at the club of the mentorship.
+            foreach (var m in mentorships.Where(m => byId.ContainsKey(m.MentorId) && members.GetValueOrDefault(m.MentorId) == m.ClubId && members.GetValueOrDefault(m.ProtegeId) == m.ClubId))
+            {
+                var mentor = byId[m.MentorId].Attributes;
+                boosts[m.ProtegeId] = boosts.GetValueOrDefault(m.ProtegeId, 1) * AcademyRules.MentorGrowth(mentor.Leadership, mentor.WorkRate);
+            }
+        }
+
+        return boosts;
     }
 
     public async Task<SeasonDevelopment> ProcessSeasonEndAsync(CancellationToken cancellationToken = default)

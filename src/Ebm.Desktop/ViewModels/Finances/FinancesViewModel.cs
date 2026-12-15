@@ -73,6 +73,7 @@ public sealed partial class FinancesViewModel : ObservableObject
         FinanceCategory.PrizeMoney => "Prize money",
         FinanceCategory.ArenaCosts => "Arena",
         FinanceCategory.TravelCosts => "Travel",
+        FinanceCategory.YouthAcademy => "Youth academy",
         _ => category.ToString(),
     };
 

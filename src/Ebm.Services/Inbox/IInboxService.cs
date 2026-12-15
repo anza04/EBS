@@ -27,6 +27,10 @@ public enum InboxKind
     OverWageBudget,
     RegistrationDeadline,
     ShortOfPlayers,
+    PressConference,
+    BoardWarning,
+    JobOffer,
+    PromiseDue,
 }
 
 public enum InboxPriority
@@ -49,6 +53,8 @@ public enum InboxAction
     OpenDressingRoom,
     OpenFinances,
     OpenTransferMarket,
+    OpenOffice,
+    OpenAcademy,
 }
 
 /// <param name="Key">Stable identity of the item, so a dismissed one stays dismissed while it does not change.</param>

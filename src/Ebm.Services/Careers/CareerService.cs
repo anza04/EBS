@@ -18,6 +18,7 @@ using Ebm.Services.Medical;
 using Ebm.Services.Management;
 using Ebm.Services.Matches;
 using Ebm.Services.News;
+using Ebm.Services.Office;
 using Ebm.Services.Scouting;
 using Ebm.Services.Transfers;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +43,8 @@ internal sealed class CareerService(
     IStaffService staff,
     INewsService news,
     IHistoryService history,
+    IOfficeService office,
+    IAcademyService academy,
     FinanceModel financeModel,
     GameClock clock) : ICareerService
 {
@@ -111,6 +114,10 @@ internal sealed class CareerService(
         using (var scope = scopes.CreateScope())
         {
             var s = scope.ServiceProvider;
+
+            // A new manager's reputation starts a little below his club's (docs/OFFICE.md §3).
+            var reputation = (await Repo<Club, ClubId>(s).FindAsync(clubId, cancellationToken).ConfigureAwait(false))?.Reputation ?? Club.DefaultReputation;
+            career.ChangeReputation(Math.Max(20, reputation - 10) - career.ManagerReputation);
             Repo<Career, CareerId>(s).Add(career);
             await s.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -133,6 +140,11 @@ internal sealed class CareerService(
     public async Task<GameDayReport> AdvanceDayAsync(CancellationToken cancellationToken = default)
     {
         var career = await RequireCareerAsync(cancellationToken).ConfigureAwait(false);
+        if (career.IsSacked)
+        {
+            throw new DomainValidationException("You have been sacked: accept a job offer in the office to continue.");
+        }
+
         var today = career.CurrentDate;
         List<(Fixture Fixture, string Competition)> due;
         Dictionary<ClubId, string> names;
@@ -200,8 +212,13 @@ internal sealed class CareerService(
         if (seasonEnd is not null)
         {
             var retirements = await history.ProcessRetirementsAsync([.. seasonEnd.Retired.Select(r => r.PlayerId)], today, cancellationToken).ConfigureAwait(false);
-            world = new WorldYear(retirements, await history.ProcessYouthIntakeAsync(today, managed, cancellationToken).ConfigureAwait(false));
+            var academies = managed.ToDictionary(c => c, _ => career.AcademyLevel);
+            world = new WorldYear(retirements, await history.ProcessYouthIntakeAsync(today, managed, cancellationToken, academies).ConfigureAwait(false));
         }
+
+        // The manager's office and the youth academy (docs/OFFICE.md): the board judges the day, promises fall due.
+        var officeDay = await office.ProcessDayAsync(today, playedToday, cancellationToken).ConfigureAwait(false);
+        var youthCup = await academy.ProcessDayAsync(today, cancellationToken).ConfigureAwait(false);
 
         var money = await MoveCareerAsync(career.Id, today, cancellationToken).ConfigureAwait(false);
         var changes = await transfers.ProcessTransferDatesAsync(cancellationToken).ConfigureAwait(false);
@@ -242,7 +259,11 @@ internal sealed class CareerService(
         // News (docs/NEWS.md): written last, from everything that happened today.
         var newsDay = await news.ProcessDayAsync(today, career.SeasonId, career.ClubId, cancellationToken).ConfigureAwait(false);
 
-        return new GameDayReport(today, results, scheduled, changes, window, new ManagementDay(lineups, planned, renewals, releases, emergency, created, money.Salaries, money.Income, money.Costs), scoutingDay, developmentDay, seasonEnd, medicalDay, promises, chemistryWeek, newsDay, world);
+        return new GameDayReport(today, results, scheduled, changes, window, new ManagementDay(lineups, planned, renewals, releases, emergency, created, money.Salaries, money.Income, money.Costs), scoutingDay, developmentDay, seasonEnd, medicalDay, promises, chemistryWeek, newsDay, world)
+        {
+            Office = officeDay,
+            YouthCup = youthCup,
+        };
     }
 
     /// <summary>The matches played (not forfeited) on <paramref name="day"/>.</summary>
@@ -281,6 +302,11 @@ internal sealed class CareerService(
             if (days.Count == maxDays)
             {
                 return new CalendarReport(days, CalendarStop.DayLimit, state);
+            }
+
+            if (state.Career.IsSacked)
+            {
+                return new CalendarReport(days, CalendarStop.Sacked, state);
             }
 
             days.Add(await AdvanceDayAsync(cancellationToken).ConfigureAwait(false));
@@ -336,10 +362,15 @@ internal sealed class CareerService(
         var current = state.Season;
 
         // The board judges the season before setting the next objectives; renewed sponsorship deals follow the verdict.
-        var objectivesMet = (await ReviewAsync(career, current.Id, cancellationToken).ConfigureAwait(false)).Competitions
+        var review = await ReviewAsync(career, current.Id, cancellationToken).ConfigureAwait(false);
+        var objectivesMet = review.Competitions
             .SelectMany(c => c.Objectives)
             .GroupBy(o => o.Club.Id)
             .ToDictionary(g => g.Key, g => g.All(o => o.Met));
+
+        // The board's verdict on the manager (docs/OFFICE.md §1): confidence, reputation, sacking or job offers.
+        var champion = review.Competitions.Any(c => c.Competition.Type == CompetitionType.League && c.UserPosition is not null && c.Champion == state.Club.Name);
+        await office.ProcessSeasonEndAsync(objectivesMet.TryGetValue(career.ClubId, out var met) && met, champion, cancellationToken).ConfigureAwait(false);
 
         // Awards (judged on the reputations the season started from), league snapshots and reputation drift (docs/HISTORY.md).
         await history.ProcessSeasonEndAsync(current.Id, career.CurrentDate, cancellationToken).ConfigureAwait(false);

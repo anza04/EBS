@@ -120,6 +120,11 @@ public sealed partial class MatchSimulation
     {
         _periodRunning = false;
         Emit(MatchEventKind.PeriodEnd, null, null, null, 0, $"End of {(Period <= _rules.Periods ? $"the {Ordinal(Period)} quarter" : $"overtime {Period - _rules.Periods}")}: {_home.Sheet.Name} {_home.Score}–{_away.Score} {_away.Sheet.Name}.");
+        if (Period == 2)
+        {
+            PlanHalftime();
+        }
+
         if (Period >= _rules.Periods && _home.Score != _away.Score && _home.Score - _away.Score != _overtimeMargin)
         {
             Finish();
@@ -231,7 +236,7 @@ public sealed partial class MatchSimulation
             }
             else
             {
-                var mean = fastBreak ? 5.0 : secondChance ? 6.5 : PossessionMean(off, def) * (secondary ? 0.6 : 1) * TalkPace(off);
+                var mean = fastBreak ? 5.0 : secondChance ? 6.5 : PossessionMean(off, def) * (secondary ? 0.6 : 1) * TalkPace(off) * PlanPace(off);
                 seconds = Math.Max(2.0, mean + (Normal(_random) * (fastBreak ? 1.5 : secondChance ? 3.0 : 4.5)));
             }
 
@@ -260,13 +265,13 @@ public sealed partial class MatchSimulation
             if (!lastShot)
             {
                 var handler = BallHandler(off);
-                if (_random.NextDouble() < TurnoverChance(off, def, handler, fastBreak) * TalkTurnovers(off, def))
+                if (_random.NextDouble() < TurnoverChance(off, def, handler, fastBreak) * TalkTurnovers(off, def) * PlanTurnovers(off))
                 {
                     Turnover(off, def);
                     return;
                 }
 
-                if (!fastBreak && _random.NextDouble() < NonShootingFoulChance(def))
+                if (!fastBreak && _random.NextDouble() < NonShootingFoulChance(def) * RefFouls(def))
                 {
                     if (NonShootingFoul(off, def))
                     {
@@ -476,7 +481,8 @@ public sealed partial class MatchSimulation
             var w = scale * Math.Pow(tendency, 1.3)
                 * RoleShotMix(shooter.Assignment.Role, type)
                 * TacticalModel.ShotMix(off.Tactics.OffensiveSystem, type)
-                * TacticalModel.ShotMix(def.Tactics.DefensiveSystem, type);
+                * TacticalModel.ShotMix(def.Tactics.DefensiveSystem, type)
+                * PlanShotMix(def, type);
             w *= type switch
             {
                 ShotType.Three => (1 + (0.2 * Level(o.Spacing))) * (1 + (0.08 * Level(d.HelpDefense))),
@@ -594,6 +600,7 @@ public sealed partial class MatchSimulation
         p += fastBreak && type == ShotType.Rim ? 0.1 : 0;
         p -= lastShot && _clock < 3 ? 0.1 : 0;
         p += DramaEdge(off, def, shooter);
+        p += PlanEdge(off, def, shooter, type);
         return Math.Clamp(p, 0.05, 0.9);
     }
 
@@ -771,7 +778,7 @@ public sealed partial class MatchSimulation
         var clutch = IsClutch();
         var hurried = lastShot && _clock < 3;
         double Weight(Runner r) => Usage(off, r) * (r == hunted ? TacticalModel.HuntedUsage : 1) * HotHand(off, r)
-            * IsolationUsage(r) * (clutch ? ClutchUsage(off, r) : 1) * DramaUsage(def, r);
+            * IsolationUsage(r) * (clutch ? ClutchUsage(off, r) : 1) * DramaUsage(def, r) * PlanUsage(def, r);
         var shooter = Pick(off.OnCourt.ToList(), Weight);
 
         // The user's clutch call (docs/MATCH_ENGINE.md §12.2): the go-to player takes most shots, the play sets the look.
@@ -815,7 +822,7 @@ public sealed partial class MatchSimulation
         var chance = MakeChance(off, def, shooter, defender, type, fastBreak, lastShot, pickAndRoll && !switched, edge);
         var points = type == ShotType.Three ? 3 : 2;
 
-        var foulChance = defender is null ? 0 : ShootingFoulChance(def, defender, type, fastBreak) * ContestFoulFactor(contest, defender) * FoulDrawing(shooter, type) * TalkFouls(def) * (call == ClutchPlay.DrawFoul ? 1.8 : 1);
+        var foulChance = defender is null ? 0 : ShootingFoulChance(def, defender, type, fastBreak) * ContestFoulFactor(contest, defender) * FoulDrawing(shooter, type) * TalkFouls(def) * (call == ClutchPlay.DrawFoul ? 1.8 : 1) * RefFouls(def);
         if (defender is not null && _random.NextDouble() < foulChance)
         {
             var fouler = type is ShotType.Rim or ShotType.Post && _random.NextDouble() < 0.4
@@ -1001,6 +1008,7 @@ public sealed partial class MatchSimulation
         chance += (offCourt.Average(r => Board(r, true)) - defCourt.Average(r => Board(r, false))) * 0.004;
         chance += TacticalModel.OffensiveReboundEdge(off.Tactics, def.Tactics);
         chance += 0.04 * (offCourt.Count - defCourt.Count);
+        chance += freeThrow ? 0 : PlanOffensiveRebound(off);
         chance = Math.Clamp(chance, 0.08, 0.45);
 
         static double RoleBoard(Runner r) => r.Assignment.Role switch
@@ -1055,10 +1063,12 @@ public sealed partial class MatchSimulation
     {
         fouler.Line.PersonalFouls++;
         team.PeriodFouls++;
+        var technical = false;
         Emit(MatchEventKind.Foul, team.Side, fouler.Player.Id, fouled?.Player.Id, 0,
             fouled is null
                 ? $"Foul on {fouler.Name} ({fouler.Line.PersonalFouls})."
                 : Say($"Foul on {fouler.Name} ({fouler.Line.PersonalFouls}), {fouled.Name} fouled.", $"{fouler.Name} fouls {fouled.Name} ({fouler.Line.PersonalFouls} PF).", $"{fouler.Name} gets a hand on {fouled.Name}: foul number {fouler.Line.PersonalFouls}."));
+        technical = fouled is not null && Technical(team, fouler);
         if (fouler.Line.PersonalFouls >= _rules.FoulOutLimit)
         {
             fouler.Line.FouledOut = true;
@@ -1070,6 +1080,11 @@ public sealed partial class MatchSimulation
             {
                 EndByDefault(team);
             }
+        }
+    
+        if (technical)
+        {
+            TechnicalFreeThrow(Get(team.Side.Other()));
         }
     }
 

@@ -54,6 +54,7 @@ public sealed partial class MatchSimulation
         _voice = new Random(unchecked((setup.Seed * 397) ^ 0x2F6B));
         _home = new Team(TeamSide.Home, setup.Home, calculator, _random, setup.Date, setup.UsePlayerForm);
         _away = new Team(TeamSide.Away, setup.Away, calculator, _random, setup.Date, setup.UsePlayerForm);
+        SetPlans(setup);
         Period = 1;
         SecondsLeft = _rules.PeriodSeconds;
     }

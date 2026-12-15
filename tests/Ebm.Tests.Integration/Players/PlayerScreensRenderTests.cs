@@ -185,6 +185,11 @@ public sealed class PlayerScreensRenderTests
         Assert.Equal(played, live.Events.Count);
         center.ToggleCourtPauseCommand.Execute(null);
         Assert.Equal("Pause", center.PauseText);
+        if (center.Decision is { } decision)
+        {
+            await center.DecideCommand.ExecuteAsync(decision.Options[0]); // watch mode waits for the coach's call
+        }
+
         await center.WatchTickAsync();
         Assert.True(live.Events.Count > played);
 

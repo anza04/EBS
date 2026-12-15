@@ -14,13 +14,13 @@ namespace Ebm.Tests.Integration.Persistence;
 
 public sealed class DatabaseInitializerTests
 {
-    private const string LatestMigration = "_PlayerFaces";
+    private const string LatestMigration = "_ManagerOffice";
 
     private static readonly string[] ExpectedTables =
     [
         "AgentRelationships", "Agents", "Arenas", "Careers", "ClubBudgets", "Clubs", "CompetitionParticipants", "Competitions", "ContractNegotiations", "Contracts", "Countries", "Divisions", "FinancialTransactions",
-        "Fixtures", "HallOfFame", "Injuries", "LeagueSeasonSnapshots", "LeagueStandings", "Leagues", "Matches", "NewsItems", "PlayerAttributes", "PlayerClubHistory",
-        "PlayerMatchStatistics", "PlayerRelationships", "PlayerTendencies", "Players", "ReputationChanges", "RosterSpots", "ScoutReportAttributes", "ScoutReports", "ScoutingAssignments", "SeasonAwards", "Seasons", "Staff", "Tactics", "TrainingPlans", "Transfers",
+        "Fixtures", "HallOfFame", "Injuries", "JobOffers", "LeagueSeasonSnapshots", "LeagueStandings", "Leagues", "Matches", "Mentorships", "NewsItems", "PlayerAttributes", "PlayerClubHistory",
+        "PlayerMatchStatistics", "PlayerRelationships", "PlayerTalks", "PlayerTendencies", "Players", "PressAnswers", "ReputationChanges", "RosterSpots", "ScoutReportAttributes", "ScoutReports", "ScoutingAssignments", "SeasonAwards", "Seasons", "Staff", "Tactics", "TrainingPlans", "Transfers",
     ];
 
     [Fact]

@@ -199,5 +199,13 @@ public sealed record MatchSetup(TeamSheet Home, TeamSheet Away, int Seed, MatchR
     /// <summary>What the game means (docs/MATCH_ENGINE.md §12.9): the commentary recalls it in the fourth quarter and in clutch time.</summary>
     public IReadOnlyList<MatchStake> Stakes { get; init; } = [];
 
+    /// <summary>The sides' game plans (docs/MATCH_ENGINE.md §13); empty plans change nothing.</summary>
+    public GamePlan HomePlan { get; init; } = GamePlan.None;
+
+    public GamePlan AwayPlan { get; init; } = GamePlan.None;
+
+    /// <summary>The referees (docs/MATCH_ENGINE.md §14); <see cref="RefereeCrew.Neutral"/> changes nothing.</summary>
+    public RefereeCrew Referees { get; init; } = RefereeCrew.Neutral;
+
     public TeamSheet Sheet(TeamSide side) => side == TeamSide.Home ? Home : Away;
 }

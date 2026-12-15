@@ -22,6 +22,7 @@ using Ebm.Desktop.ViewModels.Transfers;
 using Ebm.Domain.Clubs;
 using Ebm.Services.Careers;
 using Ebm.Services.Inbox;
+using Ebm.Services.Office;
 using Ebm.Services.Chemistry;
 using Ebm.Services.Clubs;
 using Ebm.Services.Competitions;
@@ -94,7 +95,10 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         IModPackageService? mods = null,
         IDatabaseExportService? export = null,
         IDatabaseValidator? validator = null,
-        IInboxService? inbox = null)
+        IInboxService? inbox = null,
+        IOfficeService? office = null,
+        IAcademyService? academy = null,
+        IGamePlanService? plans = null)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(importer);
@@ -115,7 +119,7 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         ClubContracts = new ClubContractsViewModel(contracts, Lookups, ReloadAsync);
         TransferMarket = new TransferMarketViewModel(transfers, contracts, Lookups, ReloadAsync);
         Tactics = new TacticsViewModel(tactics, Lookups);
-        Matches = new MatchCenterViewModel(matches, competitions, ReloadAsync);
+        Matches = new MatchCenterViewModel(matches, competitions, ReloadAsync) { Plans = plans };
         SeasonStats = new SeasonStatsViewModel(matches, Lookups);
         Career = careers is null ? null : new CareerViewModel(careers, competitions, Lookups, ReloadAsync)
         {
@@ -134,7 +138,9 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         Medical = medical is null ? null : new MedicalViewModel(medical, Lookups);
         Staff = staff is null ? null : new StaffViewModel(staff, Lookups, ReloadAsync);
         Finances = finances is null ? null : new FinancesViewModel(finances, Lookups);
-        DressingRoom = chemistry is null ? null : new DressingRoomViewModel(chemistry, Lookups);
+        DressingRoom = chemistry is null ? null : new DressingRoomViewModel(chemistry, Lookups) { Office = office };
+        Office = office is null ? null : new OfficeViewModel(office, ReloadAsync);
+        Academy = academy is null ? null : new AcademyViewModel(academy, ReloadAsync);
         News = news is null ? null : new NewsViewModel(news, Lookups);
         History = history is null ? null : new HistoryViewModel(history, Lookups);
     }
@@ -198,6 +204,12 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
     public FinancesViewModel? Finances { get; }
 
     public DressingRoomViewModel? DressingRoom { get; }
+
+    /// <summary>The manager's office (docs/OFFICE.md): board, job offers, press conferences, promises.</summary>
+    public OfficeViewModel? Office { get; }
+
+    /// <summary>The youth academy (docs/OFFICE.md §6).</summary>
+    public AcademyViewModel? Academy { get; }
 
     /// <summary>The news screen; <c>null</c> without a news service (editor-only tests).</summary>
     public NewsViewModel? News { get; }
@@ -361,6 +373,16 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         if (DressingRoom is not null)
         {
             await DressingRoom.RefreshAsync();
+        }
+
+        if (Office is not null)
+        {
+            await Office.RefreshAsync();
+        }
+
+        if (Academy is not null)
+        {
+            await Academy.RefreshAsync();
         }
 
         if (News is not null)

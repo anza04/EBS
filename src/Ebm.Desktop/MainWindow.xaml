@@ -62,6 +62,7 @@
     <TabControl DataContext="{Binding Editor}" Style="{StaticResource Nav.TabControl}" Padding="8,8,8,4" SelectedIndex="{Binding SelectedScreen}"
                 ItemContainerStyle="{StaticResource Nav.Item}">
       <TabItem Tag="GAME" Header="Career" c:Ui.Icon="&#xE80F;" Content="{Binding Career}" />
+      <TabItem Header="Office" c:Ui.Icon="&#xE821;" Content="{Binding Office}" />
       <TabItem Header="News" c:Ui.Icon="&#xE715;" Content="{Binding News}" />
       <TabItem Header="Saved games" c:Ui.Icon="&#xE74E;" Content="{Binding Saves}" />
       <TabItem Tag="CLUB" Header="Club profile" c:Ui.Icon="&#xE825;" Content="{Binding ClubProfile}" />
@@ -73,6 +74,7 @@
       <TabItem Header="Training" c:Ui.Icon="&#xE9D9;" Content="{Binding Training}" />
       <TabItem Header="Medical" c:Ui.Icon="&#xE95E;" Content="{Binding Medical}" />
       <TabItem Header="Dressing room" c:Ui.Icon="&#xE76E;" Content="{Binding DressingRoom}" />
+      <TabItem Header="Youth academy" c:Ui.Icon="&#xE7BE;" Content="{Binding Academy}" />
       <TabItem Tag="PLAYERS AND MARKET" Header="Players" c:Ui.Icon="&#xE77B;" Content="{Binding Players}" />
       <TabItem Header="Player profile" c:Ui.Icon="&#xE779;" Content="{Binding Profile}" />
       <TabItem Header="Compare players" c:Ui.Icon="&#xE8AB;" Content="{Binding Comparison}" />
