@@ -16,7 +16,8 @@ public sealed record BudgetInput(
     int ForeignAwayGames,
     long StaffWages,
     ClubBudget? Previous = null,
-    bool? ObjectiveMet = null);
+    bool? ObjectiveMet = null,
+    TicketPricing Pricing = TicketPricing.Normal);
 
 /// <summary>A season budget (docs/FINANCES.md §3); stored as <see cref="ClubBudget"/>.</summary>
 public sealed record BudgetPlan(
@@ -124,16 +125,22 @@ public sealed class FinanceModel
     public int Capacity(int? arenaCapacity) => arenaCapacity is > 0 ? arenaCapacity.Value : DefaultCapacity;
 
     /// <summary>Spectators at a home game: a share of the seats that grows with reputation; big games draw more.</summary>
-    public int Attendance(int reputation, int? arenaCapacity, bool bigGame = false)
+    /// <summary>
+    /// Spectators at a home game: a share of the seats that grows with reputation; big games draw more, and the club's
+    /// ticket pricing (docs/FINANCES.md §8) moves demand.
+    /// </summary>
+    public int Attendance(int reputation, int? arenaCapacity, bool bigGame = false, TicketPricing pricing = TicketPricing.Normal)
     {
         var capacity = Capacity(arenaCapacity);
-        var fill = Math.Min(MaxFill, BaseFill + (FillPerReputation * reputation)) * (bigGame ? BigGameDraw : 1.0);
+        var fill = Math.Min(MaxFill, BaseFill + (FillPerReputation * reputation)) * (bigGame ? BigGameDraw : 1.0) * CommercialRules.Pricing(pricing).Demand;
         return (int)Math.Round(capacity * Math.Min(1.0, fill));
     }
 
-    public long TicketPrice(int reputation) => BaseTicketPrice + (long)Math.Round(TicketPricePerReputation * reputation);
+    public long TicketPrice(int reputation, TicketPricing pricing = TicketPricing.Normal) =>
+        (long)Math.Round((BaseTicketPrice + Math.Round(TicketPricePerReputation * reputation)) * CommercialRules.Pricing(pricing).Price);
 
-    public long TicketSales(int reputation, int? arenaCapacity, bool bigGame = false) => Attendance(reputation, arenaCapacity, bigGame) * TicketPrice(reputation);
+    public long TicketSales(int reputation, int? arenaCapacity, bool bigGame = false, TicketPricing pricing = TicketPricing.Normal) =>
+        Attendance(reputation, arenaCapacity, bigGame, pricing) * TicketPrice(reputation, pricing);
 
     public long MatchdayCost(int? arenaCapacity) => MatchdayCostBase + (long)Math.Round(MatchdayCostPerSeat * Capacity(arenaCapacity));
 
@@ -150,8 +157,8 @@ public sealed class FinanceModel
     public BudgetPlan Plan(BudgetInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var price = TicketPrice(input.Reputation);
-        var attendance = Attendance(input.Reputation, input.ArenaCapacity);
+        var price = TicketPrice(input.Reputation, input.Pricing);
+        var attendance = Attendance(input.Reputation, input.ArenaCapacity, pricing: input.Pricing);
         var tickets = attendance * price * input.HomeGames;
         var arena = (12 * MonthlyUpkeep(input.ArenaCapacity)) + (input.HomeGames * MatchdayCost(input.ArenaCapacity));
         var travel = (input.DomesticAwayGames * TripCost(input.Reputation, false)) + (input.ForeignAwayGames * TripCost(input.Reputation, true));

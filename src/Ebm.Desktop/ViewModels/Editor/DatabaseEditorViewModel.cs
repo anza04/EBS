@@ -137,7 +137,7 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         Training = development is null ? null : new TrainingViewModel(development, Lookups);
         Medical = medical is null ? null : new MedicalViewModel(medical, Lookups);
         Staff = staff is null ? null : new StaffViewModel(staff, Lookups, ReloadAsync);
-        Finances = finances is null ? null : new FinancesViewModel(finances, Lookups);
+        Finances = finances is null ? null : new FinancesViewModel(finances, Lookups, ReloadAsync);
         DressingRoom = chemistry is null ? null : new DressingRoomViewModel(chemistry, Lookups) { Office = office };
         Office = office is null ? null : new OfficeViewModel(office, ReloadAsync);
         Academy = academy is null ? null : new AcademyViewModel(academy, ReloadAsync);
@@ -225,13 +225,48 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         ? string.Empty
         : Lookups.Clubs.Count == 0 ? "…" : Lookups.ClubName(id) is { Length: > 0 } name ? name : "(club not in this database)";
 
+    /// <summary>A career is running: its club stays locked in every tab.</summary>
+    public bool IsCareerActive => Career?.State is not null;
+
     [RelayCommand(CanExecute = nameof(CanLockClub))]
     private void LockClub() => LockedClubId = ClubToLock;
 
-    private bool CanLockClub() => ClubToLock is not null;
+    private bool CanLockClub() => ClubToLock is not null && !IsCareerActive;
 
-    [RelayCommand(CanExecute = nameof(IsClubLocked))]
+    [RelayCommand(CanExecute = nameof(CanUnlockClub))]
     private void UnlockClub() => LockedClubId = null;
+
+    private bool CanUnlockClub() => IsClubLocked && !IsCareerActive;
+
+    /// <summary>
+    /// With a career running every tab follows its club and competitions: the club is locked (switching every one-club
+    /// screen to it, also after a move to another club), the match centre lists the club's competitions of the season and
+    /// the history screen opens on its league.
+    /// </summary>
+    private void ApplyCareerFocus()
+    {
+        var state = Career?.State;
+        Matches.Focus = state is null
+            ? null
+            : new CompetitionFocus(state.Season.Id, state.Competitions.Where(c => c.UserClubEntered).Select(c => c.Competition.Id).ToHashSet());
+        if (state is not null)
+        {
+            if (LockedClubId != state.Club.Id)
+            {
+                LockedClubId = state.Club.Id;
+            }
+
+            if (History is not null && History.CompetitionId is null
+                && state.Competitions.FirstOrDefault(c => c.UserClubEntered && c.Competition.Type == Ebm.Domain.Competitions.CompetitionType.League) is { } league)
+            {
+                History.CompetitionId = league.Competition.Id;
+            }
+        }
+
+        OnPropertyChanged(nameof(IsCareerActive));
+        LockClubCommand.NotifyCanExecuteChanged();
+        UnlockClubCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnLockedClubIdChanged(ClubId? value)
     {
@@ -321,6 +356,12 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         Contracts.Refresh(snapshot);
         Leagues.Refresh(snapshot);
         Competitions.Refresh(snapshot);
+        if (Career is not null)
+        {
+            await Career.RefreshAsync();
+        }
+
+        ApplyCareerFocus();
         await Profile.RefreshAsync();
         await Comparison.RefreshAsync();
         await ClubProfile.RefreshAsync();
@@ -330,10 +371,6 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         await Tactics.RefreshAsync();
         await Matches.RefreshAsync();
         await SeasonStats.RefreshAsync();
-        if (Career is not null)
-        {
-            await Career.RefreshAsync();
-        }
 
         if (Saves is not null)
         {

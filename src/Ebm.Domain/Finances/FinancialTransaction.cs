@@ -28,6 +28,12 @@ public enum FinanceCategory
 
     /// <summary>The youth academy's running costs (docs/OFFICE.md §6).</summary>
     YouthAcademy,
+
+    /// <summary>Merchandise, hospitality and arena naming rights (docs/FINANCES.md §8).</summary>
+    Commercial,
+
+    /// <summary>Investments: commercial department, hospitality boxes, arena expansions (docs/FINANCES.md §8).</summary>
+    Investments,
 }
 
 public readonly record struct FinancialTransactionId(Guid Value) : IEntityId<FinancialTransactionId>

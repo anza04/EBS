@@ -98,6 +98,8 @@
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
         <TextBlock Text="Competition" Style="{StaticResource Text.Label}" VerticalAlignment="Center" Margin="0,0,8,0" />
         <ComboBox ItemsSource="{Binding CompetitionSeasons}" SelectedItem="{Binding SelectedCompetition}" DisplayMemberPath="Name" Width="260" />
+        <CheckBox Content="All competitions" IsChecked="{Binding ShowAllCompetitions}" IsEnabled="{Binding HasFocus}" VerticalAlignment="Center" Margin="8,0,0,0"
+                  ToolTip="With a career running only your club's competitions are listed" />
         <Button Content="Create schedule" Command="{Binding CreateScheduleCommand}" Style="{StaticResource Button.Secondary}" Margin="8,0,0,0" />
         <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Heading}" VerticalAlignment="Center" Margin="20,0,0,0" />
       </StackPanel>

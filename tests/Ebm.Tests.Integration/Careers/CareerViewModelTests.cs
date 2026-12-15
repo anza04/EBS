@@ -52,6 +52,52 @@ public sealed class CareerViewModelTests
     }
 
     [Fact]
+    public async Task A_career_locks_every_tab_on_its_club_and_competitions()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var data = typeof(CareerViewModelTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "RepositoryDataPath").Value!;
+        await db.Services.GetRequiredService<IDataImportService>().ImportAsync(
+            [Path.Combine(data, "sample", "italy-sample.json"), Path.Combine(data, "sample", "italy-squads.json")], new ImportOptions());
+        var editor = new DatabaseEditorViewModel(
+            db.Services.GetRequiredService<IDatabaseEditor>(),
+            db.Services.GetRequiredService<IDataImportService>(),
+            new NoFiles(),
+            db.Services.GetRequiredService<Ebm.Services.Players.IPlayerProfileService>(),
+            db.Services.GetRequiredService<Ebm.Services.Clubs.IClubService>(),
+            db.Services.GetRequiredService<Ebm.Services.Contracts.IContractService>(),
+            db.Services.GetRequiredService<Ebm.Services.Transfers.ITransferService>(),
+            db.Services.GetRequiredService<Ebm.Services.Tactics.ITacticsService>(),
+            db.Services.GetRequiredService<IMatchService>(),
+            db.Services.GetRequiredService<ICompetitionService>(),
+            db.Services.GetRequiredService<ICareerService>(),
+            finances: db.Services.GetRequiredService<Ebm.Services.Finances.IFinanceService>());
+        await editor.ReloadAsync();
+        Assert.False(editor.IsCareerActive);
+        Assert.True(editor.Matches.CompetitionSeasons.Count >= 2);
+
+        var career = editor.Career!;
+        career.SelectedClub = career.ClubOptions.Single(o => o.Club.Name == "Vela Trieste");
+        await career.StartCareerCommand.ExecuteAsync(null);
+
+        var club = career.State!.Club.Id;
+        Assert.True(editor.IsCareerActive);
+        Assert.Equal(club, editor.LockedClubId);
+        Assert.False(editor.UnlockClubCommand.CanExecute(null));
+        Assert.Equal(club, editor.Squad.ClubId);
+        Assert.Equal(club, editor.Finances!.ClubId);
+        Assert.Equal(club, editor.TransferMarket.ClubId);
+        Assert.Equal("Serie A2", Assert.Single(editor.Matches.CompetitionSeasons).Competition.Name);
+        editor.Matches.ShowAllCompetitions = true;
+        await editor.Matches.RefreshAsync();
+        Assert.True(editor.Matches.CompetitionSeasons.Count >= 2);
+    }
+
+    private sealed class NoFiles : Ebm.Desktop.Startup.IFilePicker
+    {
+        public IReadOnlyList<string>? PickImportFiles() => null;
+    }
+
+    [Fact]
     public async Task The_inbox_offers_to_play_or_simulate_the_game_of_the_day()
     {
         await using var db = await TestDatabase.CreateAsync();

@@ -31,6 +31,9 @@ public enum InboxKind
     BoardWarning,
     JobOffer,
     PromiseDue,
+
+    /// <summary>The year is projected to end below the board's financial target, or in debt.</summary>
+    FinancialTrouble,
 }
 
 public enum InboxPriority

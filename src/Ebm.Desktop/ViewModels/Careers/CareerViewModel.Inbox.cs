@@ -47,7 +47,7 @@ public sealed class InboxCard
         InboxKind.Recovered => "",
         InboxKind.ExpiringContract => "",
         InboxKind.UnhappyPlayer => "",
-        InboxKind.OverWageBudget => "",
+        InboxKind.OverWageBudget or InboxKind.FinancialTrouble => "",
         InboxKind.RegistrationDeadline => "",
         InboxKind.PressConference => "",
         InboxKind.BoardWarning => "",

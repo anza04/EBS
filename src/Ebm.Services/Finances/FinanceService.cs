@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Ebm.Services.Finances;
 
 /// <summary>Implements <see cref="IFinanceService"/>; the daily bookings run inside the career's unit of work.</summary>
-internal sealed class FinanceService(IServiceScopeFactory scopes, FinanceModel model, GameClock clock) : IFinanceService
+internal sealed partial class FinanceService(IServiceScopeFactory scopes, FinanceModel model, GameClock clock) : IFinanceService
 {
     /// <summary>Categories that count against the transfer budget (sales replenish it).</summary>
     private static readonly FinanceCategory[] TransferCategories = [FinanceCategory.TransferFees, FinanceCategory.LoanFees, FinanceCategory.SigningBonuses];
@@ -45,8 +45,16 @@ internal sealed class FinanceService(IServiceScopeFactory scopes, FinanceModel m
             .Where(c => c.IsRunningOn(today) || c.IsUpcomingOn(today))
             .GroupBy(c => c.ClubId)
             .ToDictionary(g => g.Key, g => g.Sum(c => c.AnnualSalary));
+        var commercial = await CommercialByClubAsync(s, cancellationToken).ConfigureAwait(false);
         foreach (var club in clubs)
         {
+            // Ticket pricing moves the fans' goodwill once a season (docs/FINANCES.md §8).
+            var pricing = commercial.GetValueOrDefault(club.Id)?.TicketPricing ?? TicketPricing.Normal;
+            if (previous.ContainsKey(club.Id))
+            {
+                club.ChangeReputation(CommercialRules.Pricing(pricing).ReputationPerSeason);
+            }
+
             var away = fixtures.Where(f => f.AwayClubId == club.Id).ToList();
             var abroad = away.Count(f => countries.GetValueOrDefault(f.HomeClubId) != club.CountryId);
             var plan = model.Plan(new BudgetInput(
@@ -59,7 +67,8 @@ internal sealed class FinanceService(IServiceScopeFactory scopes, FinanceModel m
                 abroad,
                 staffWages.GetValueOrDefault(club.Id),
                 previous.GetValueOrDefault(club.Id),
-                objectivesMet is not null && objectivesMet.TryGetValue(club.Id, out var met) ? met : null));
+                objectivesMet is not null && objectivesMet.TryGetValue(club.Id, out var met) ? met : null,
+                pricing));
             budgets.Add(new ClubBudget(ClubBudgetId.New(), club.Id, seasonId, today, club.Reputation, club.Balance, plan));
             club.UpdateProfile(club.City, club.Reputation, club.Balance, plan.WageBudget, club.BoardExpectation);
         }
@@ -97,7 +106,8 @@ internal sealed class FinanceService(IServiceScopeFactory scopes, FinanceModel m
             contracts.Where(c => c.StaffMemberId != null && c.IsRunningOn(today)).Sum(c => c.AnnualSalary),
             budget is null ? null : TransferBudgetLeft(budget, ledger),
             budget is null ? null : FinanceModel.MeetsTarget(budget, club.Balance),
-            [.. ledger.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id.Value).Take(50)]);
+            [.. ledger.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id.Value).Take(50)],
+            await OutlookAsync(s, club, budget, today, to, ledger, contracts, cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<IReadOnlyList<FinancialTransaction>> GetTransactionsAsync(ClubId clubId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
@@ -139,6 +149,7 @@ internal sealed class FinanceService(IServiceScopeFactory scopes, FinanceModel m
 
         var arenas = (await Repo<Arena, ArenaId>(s).ListAsync(null, cancellationToken).ConfigureAwait(false)).ToDictionary(a => a.Id, a => a.Capacity);
         int? Capacity(Club club) => club.HomeArenaId is { } id ? arenas.GetValueOrDefault(id) : null;
+        var commercial = await CommercialByClubAsync(s, cancellationToken).ConfigureAwait(false);
 
         // Matchday: the home club sells tickets and runs the arena, the visitors travel. Forfeits draw nobody.
         var fixtures = (await Repo<Fixture, FixtureId>(s).ListAsync(f => f.Date == date, cancellationToken).ConfigureAwait(false)).ToDictionary(f => f.Id);
@@ -157,13 +168,16 @@ internal sealed class FinanceService(IServiceScopeFactory scopes, FinanceModel m
                 }
 
                 var big = fixture.Stage != FixtureStage.RegularSeason || cups.Contains(fixture.CompetitionId);
-                var tickets = model.TicketSales(home.Reputation, Capacity(home), big);
+                var deal = commercial.GetValueOrDefault(home.Id);
+                var tickets = model.TicketSales(home.Reputation, Capacity(home), big, deal?.TicketPricing ?? TicketPricing.Normal);
+                var hospitality = deal is null ? 0 : CommercialRules.HospitalityPerGame(deal.HospitalityLevel, home.Reputation, big);
                 var matchday = model.MatchdayCost(Capacity(home));
                 var trip = model.TripCost(away.Reputation, away.CountryId != home.CountryId);
                 Ledger.Book(s, home, date, FinanceCategory.TicketSales, tickets, $"Home game against {away.Name}");
                 Ledger.Book(s, home, date, FinanceCategory.ArenaCosts, -matchday, $"Home game against {away.Name}");
                 Ledger.Book(s, away, date, FinanceCategory.TravelCosts, -trip, $"Away game at {home.Name}");
-                income += tickets;
+                Ledger.Book(s, home, date, FinanceCategory.Commercial, hospitality, $"Hospitality, home game against {away.Name}");
+                income += tickets + hospitality;
                 costs += matchday + trip;
             }
         }
@@ -180,6 +194,16 @@ internal sealed class FinanceService(IServiceScopeFactory scopes, FinanceModel m
                 Ledger.Book(s, club, date, FinanceCategory.ArenaCosts, -upkeep, "Monthly arena upkeep");
                 income += sponsorship;
                 costs += upkeep;
+            }
+
+            foreach (var deal in commercial.Values.Where(d => clubs.ContainsKey(d.ClubId)).OrderBy(d => d.ClubId.Value))
+            {
+                var club = clubs[deal.ClubId];
+                var merchandise = CommercialRules.MerchandiseMonthly(deal.MerchandiseLevel, club.Reputation);
+                var naming = deal.HasNamingRights(date) ? deal.NamingRightsMonthly : 0;
+                Ledger.Book(s, club, date, FinanceCategory.Commercial, merchandise, "Merchandise sales");
+                Ledger.Book(s, club, date, FinanceCategory.Commercial, naming, "Arena naming rights");
+                income += merchandise + naming;
             }
         }
 

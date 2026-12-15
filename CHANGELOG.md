@@ -16,6 +16,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the pre-season window to make room for domestic signings.
 
 ### Added
+- Finances at a glance (docs/FINANCES.md §4): the *Finances* tab opens on a health verdict (healthy, stable, warning,
+  critical), key figures (balance, year-end projection, wage bill against budget, transfer budget left, cash runway),
+  advice on what to do, and monthly cash flow with income and expenditure bars. The inbox warns when the year is
+  projected below the board's target or into debt.
+- Ways to raise income (docs/FINANCES.md §8): ticket pricing (price against crowds and fan reputation), a commercial
+  department (monthly merchandise income), hospitality boxes (income at every home game), arena expansions and the
+  sale of the arena's naming rights. Migration `ClubCommercial`.
+- A running career locks every tab on its club (also after moving to a new club); the match centre lists only the
+  club's competitions of the season (with an *All competitions* switch) and the history tab opens on its league.
 - Manager's office (docs/OFFICE.md): board confidence that moves with results, the table, the wage bill and your
   press answers; season objectives (league target, finances, youth minutes); the sack after six games in charge at 10
   or below; manager reputation; job offers after the sack or when things go well, with a move to the new club.

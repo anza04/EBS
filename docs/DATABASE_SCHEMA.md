@@ -29,6 +29,7 @@ Schema version: **`20261120145953_StaffManagement`** (Step 28).
 | `20261120170405_NewsAndReputation` | 31 | New tables `NewsItems` and `ReputationChanges` (create-table only; links are plain IDs without foreign keys, docs/NEWS.md) |
 | `20261211095213_PlayerFaces` | — | `Players.FaceUrl` (text(500)?, nullable add-column; docs/PLAYER_MODEL.md "Face image") |
 | `20261215133251_ManagerOffice` | — | `Careers.BoardConfidence`, `ManagerReputation`, `JoinedClubOn` (back-filled with `StartDate`), `IsSacked`, `AcademyLevel`; new tables `JobOffers`, `PressAnswers`, `PlayerTalks`, `Mentorships` (create-table and add-column only; plain IDs, no foreign keys; docs/OFFICE.md) |
+| `20261215164438_ClubCommercial` | — | New table `ClubCommercials` (one per club: ticket pricing, merchandise and hospitality levels, arena expansions, naming-rights deal; unique `ClubId`; create-table only; docs/FINANCES.md §8) |
 
 Entities are plain C# classes in `src/Ebm.Domain`. Their mapping (tables, keys, indexes, constraints) lives in
 `src/Ebm.Persistence/Configurations`. The domain validates every value on construction, and the schema

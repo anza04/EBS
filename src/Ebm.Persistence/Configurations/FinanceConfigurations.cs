@@ -31,3 +31,14 @@ internal sealed class ClubBudgetConfiguration : IEntityTypeConfiguration<ClubBud
         builder.HasIndex(x => x.SeasonId);
     }
 }
+
+internal sealed class ClubCommercialConfiguration : IEntityTypeConfiguration<ClubCommercial>
+{
+    public void Configure(EntityTypeBuilder<ClubCommercial> builder)
+    {
+        builder.ToTable("ClubCommercials");
+        builder.Property(x => x.TicketPricing).HasConversion<string>().HasMaxLength(16);
+        builder.HasOne<Club>().WithMany().HasForeignKey(x => x.ClubId);
+        builder.HasIndex(x => x.ClubId).IsUnique();
+    }
+}

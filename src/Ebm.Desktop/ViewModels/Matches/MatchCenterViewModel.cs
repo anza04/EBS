@@ -336,10 +336,9 @@ public sealed partial class MatchCenterViewModel : ObservableObject
     public async Task RefreshAsync()
     {
         var keep = SelectedCompetition;
-        CompetitionSeasons = await _matches.GetCompetitionSeasonsAsync();
-        SelectedCompetition = keep is null
-            ? CompetitionSeasons.FirstOrDefault()
-            : CompetitionSeasons.FirstOrDefault(c => c.Competition.Id == keep.Competition.Id && c.Season.Id == keep.Season.Id);
+        CompetitionSeasons = Focused(await _matches.GetCompetitionSeasonsAsync());
+        SelectedCompetition = (keep is null ? null : CompetitionSeasons.FirstOrDefault(c => c.Competition.Id == keep.Competition.Id && c.Season.Id == keep.Season.Id))
+            ?? CompetitionSeasons.FirstOrDefault();
         await LoadFixturesAsync();
     }
 
@@ -359,7 +358,7 @@ public sealed partial class MatchCenterViewModel : ObservableObject
         {
             if (CompetitionSeasons.Count == 0)
             {
-                CompetitionSeasons = await _matches.GetCompetitionSeasonsAsync();
+                CompetitionSeasons = Focused(await _matches.GetCompetitionSeasonsAsync());
             }
 
             SelectedCompetition = CompetitionSeasons.FirstOrDefault(c => c.Competition.Id == fixture.Fixture.CompetitionId && c.Season.Id == fixture.Fixture.SeasonId);

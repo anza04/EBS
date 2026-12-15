@@ -678,6 +678,42 @@ namespace Ebm.Persistence.Migrations
                     b.ToTable("ClubBudgets", (string)null);
                 });
 
+            modelBuilder.Entity("Ebm.Domain.Finances.ClubCommercial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ArenaExpansions")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ClubId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("HospitalityLevel")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MerchandiseLevel")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("NamingRightsMonthly")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("NamingRightsUntil")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TicketPricing")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClubId")
+                        .IsUnique();
+
+                    b.ToTable("ClubCommercials", (string)null);
+                });
+
             modelBuilder.Entity("Ebm.Domain.Finances.FinancialTransaction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2021,6 +2057,15 @@ namespace Ebm.Persistence.Migrations
                     b.HasOne("Ebm.Domain.Seasons.Season", null)
                         .WithMany()
                         .HasForeignKey("SeasonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ebm.Domain.Finances.ClubCommercial", b =>
+                {
+                    b.HasOne("Ebm.Domain.Clubs.Club", null)
+                        .WithMany()
+                        .HasForeignKey("ClubId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

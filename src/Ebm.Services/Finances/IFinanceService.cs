@@ -23,7 +23,57 @@ public interface IFinanceService
 
     /// <summary>The club's ledger between two dates (inclusive), newest first.</summary>
     Task<IReadOnlyList<FinancialTransaction>> GetTransactionsAsync(ClubId clubId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
+    /// <summary>The club's commercial decisions and what each next step costs and earns (docs/FINANCES.md §8).</summary>
+    Task<CommercialView?> GetCommercialAsync(ClubId clubId, CancellationToken cancellationToken = default);
+
+    /// <summary>Sets the club's ticket pricing; it applies from the next home game and to the next season's budget.</summary>
+    Task SetTicketPricingAsync(ClubId clubId, TicketPricing pricing, CancellationToken cancellationToken = default);
+
+    /// <summary>Builds the next level of <paramref name="project"/>, paid at once from the balance (which must cover it).</summary>
+    Task<long> InvestAsync(ClubId clubId, CommercialProject project, CancellationToken cancellationToken = default);
+
+    /// <summary>Sells the arena's name for <see cref="CommercialRules.NamingRightsYears"/> years: monthly income, some reputation lost.</summary>
+    Task<long> SignNamingRightsAsync(ClubId clubId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>One commercial project: its level and its next step (<c>null</c> cost at the top level).</summary>
+public sealed record CommercialOption(CommercialProject Project, int Level, int MaxLevel, long? NextCost, long CurrentIncome, long NextIncome, string IncomeUnit);
+
+/// <summary>A club's commercial position (docs/FINANCES.md §8).</summary>
+/// <param name="TicketPrices">Ticket price of each pricing for this club.</param>
+/// <param name="Attendances">Regular-season attendance of each pricing.</param>
+public sealed record CommercialView(
+    Club Club,
+    int Capacity,
+    TicketPricing Pricing,
+    IReadOnlyDictionary<TicketPricing, long> TicketPrices,
+    IReadOnlyDictionary<TicketPricing, int> Attendances,
+    IReadOnlyList<CommercialOption> Projects,
+    DateOnly? NamingRightsUntil,
+    bool NamingRightsActive,
+    long NamingRightsOffer);
+
+/// <summary>Money in and out of one calendar month of the financial year.</summary>
+public sealed record MonthFlow(int Year, int Month, long Income, long Expenditure)
+{
+    public long Net => Income - Expenditure;
+}
+
+/// <summary>How healthy a club's finances are at a glance (docs/FINANCES.md §4).</summary>
+public enum FinanceHealth
+{
+    Healthy,
+    Stable,
+    Warning,
+    Critical,
+}
+
+/// <summary>
+/// Where the year is heading (docs/FINANCES.md §4): the balance projected to the end of the financial year from the
+/// scheduled games, salaries still due, sponsorship and commercial instalments and running costs.
+/// </summary>
+public sealed record FinanceOutlook(long ProjectedIncome, long ProjectedExpenditure, long ProjectedBalance, FinanceHealth Health, int? MonthsOfCash, IReadOnlyList<MonthFlow> Months, IReadOnlyList<string> Advice);
 
 /// <summary>A category's total in a report.</summary>
 public sealed record FinanceLine(FinanceCategory Category, long Amount);
@@ -47,7 +97,8 @@ public sealed record ClubFinanceReport(
     long StaffWageBill,
     long? TransferBudgetLeft,
     bool? OnTarget,
-    IReadOnlyList<FinancialTransaction> Recent)
+    IReadOnlyList<FinancialTransaction> Recent,
+    FinanceOutlook? Outlook = null)
 {
     public long TotalIncome => Income.Sum(l => l.Amount);
 

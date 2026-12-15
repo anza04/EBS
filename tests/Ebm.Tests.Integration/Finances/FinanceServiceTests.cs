@@ -2,6 +2,7 @@ using System.Reflection;
 using Ebm.Desktop.ViewModels.Editor;
 using Ebm.Desktop.ViewModels.Finances;
 using Ebm.Domain.Clubs;
+using Ebm.Domain.Common;
 using Ebm.Domain.Contracts;
 using Ebm.Domain.Finances;
 using Ebm.Domain.Rosters;
@@ -61,7 +62,17 @@ public sealed class FinanceServiceTests : IAsyncLifetime
         });
         Assert.All(budgets, b => Assert.True(b.HomeGames > 0 && b.StaffWages > 0));
         Assert.Equal(0, await Finances.PlanBudgetsAsync(state.Season.Id)); // idempotent
+
+        // The user's commercial decisions (docs/FINANCES.md §8): paid for now, earning at home games and month ends.
+        await _db.WriteAsync(s =>
+        {
+            var club = s.Repo<Club, ClubId>().FindAsync(aurora.Id).GetAwaiter().GetResult()!;
+            club.UpdateProfile(club.City, club.Reputation, club.Balance + 5_000_000, club.WageBudget, club.BoardExpectation);
+        });
         var start = (await ClubsAsync()).ToDictionary(c => c.Id, c => c.Balance);
+        await Finances.SetTicketPricingAsync(aurora.Id, TicketPricing.High);
+        await Finances.InvestAsync(aurora.Id, CommercialProject.Merchandise);
+        await Finances.InvestAsync(aurora.Id, CommercialProject.Hospitality);
 
         // Play into November: matchdays and one month end.
         while ((await Careers.LoadAsync())!.Today <= new DateOnly(2026, 11, 1))
@@ -86,6 +97,11 @@ public sealed class FinanceServiceTests : IAsyncLifetime
             categories);
         Assert.All(ledger.Where(t => t.Category == FinanceCategory.TicketSales), t => Assert.True(t.Amount > 0));
         Assert.All(ledger.Where(t => t.Category is FinanceCategory.TravelCosts or FinanceCategory.PlayerSalaries), t => Assert.True(t.Amount < 0));
+        var own = ledger.Where(t => t.ClubId == aurora.Id).ToList();
+        Assert.Equal(2, own.Count(t => t.Category == FinanceCategory.Investments && t.Amount < 0));
+        Assert.Contains(own, t => t.Category == FinanceCategory.Commercial && t.Description == "Merchandise sales");
+        Assert.Contains(own, t => t.Category == FinanceCategory.Commercial && t.Description!.StartsWith("Hospitality", StringComparison.Ordinal));
+        Assert.DoesNotContain(ledger, t => t.ClubId != aurora.Id && t.Category is FinanceCategory.Commercial or FinanceCategory.Investments);
 
         // The report adds up and shows the budget, the commitments and the board's verdict.
         var finances = (await Finances.GetReportAsync(aurora.Id))!;
@@ -98,6 +114,12 @@ public sealed class FinanceServiceTests : IAsyncLifetime
         Assert.True(finances.PlayerCommitments.WageBill > 0 && finances.StaffWageBill > 0);
         Assert.NotEmpty(finances.Recent);
         Assert.NotEmpty(await Finances.GetTransactionsAsync(aurora.Id, finances.From, finances.To));
+        var outlook = finances.Outlook!;
+        Assert.True(outlook.ProjectedIncome > 0 && outlook.ProjectedExpenditure > 0);
+        Assert.Equal(finances.Club.Balance + outlook.ProjectedIncome - outlook.ProjectedExpenditure, outlook.ProjectedBalance);
+        Assert.NotEmpty(outlook.Months);
+        Assert.Equal(finances.Result, outlook.Months.Sum(m => m.Net));
+        Assert.NotEmpty(outlook.Advice);
 
         // The finances screen shows it.
         var screen = new FinancesViewModel(Finances, new EditorLookups());
@@ -106,6 +128,72 @@ public sealed class FinanceServiceTests : IAsyncLifetime
         Assert.Contains("Aurora Milano", screen.Title, StringComparison.Ordinal);
         Assert.Contains(screen.Income, l => l.Label == "Sponsorship");
         Assert.NotEmpty(screen.Transactions);
+        Assert.Equal(5, screen.Kpis.Count);
+        Assert.NotEmpty(screen.Health);
+        Assert.Equal(TicketPricing.High, screen.SelectedPricing!.Pricing);
+        Assert.Contains(screen.Projects, p => p.Project == CommercialProject.Merchandise && p.Level == "Level 1/3");
+        var size = Players.PlayerScreensRenderTests.RunOnSta(() =>
+        {
+            var resources = (System.Windows.Application.Current ?? new System.Windows.Application()).Resources;
+            foreach (var name in new[] { "Shell", "Editor", "Players", "Finances" })
+            {
+                resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary { Source = new Uri($"pack://application:,,,/Ebm.Desktop;component/Themes/{name}.xaml") });
+            }
+
+            return Players.PlayerScreensRenderTests.Render("finances", screen);
+        });
+        Assert.True(size > 0, "The finances screen rendered no content.");
+    }
+
+    [Fact]
+    public async Task Commercial_decisions_raise_income_at_a_price()
+    {
+        _db = await TestDatabase.CreateAsync(_clock);
+        var world = await SampleWorld.SeedAsync(_db);
+        var club = world.HomeClub.Id;
+        await _db.WriteAsync(s =>
+        {
+            var home = s.Repo<Club, ClubId>().FindAsync(club).GetAwaiter().GetResult()!;
+            home.UpdateProfile(home.City, 50, 100_000, 500_000, home.BoardExpectation);
+        });
+        await Finances.PlanBudgetsAsync(world.Season.Id);
+
+        var view = (await Finances.GetCommercialAsync(club))!;
+        Assert.Equal(TicketPricing.Normal, view.Pricing);
+        Assert.Equal(12_000, view.Capacity);
+        Assert.All(view.Projects, p => Assert.Equal(0, p.Level));
+        Assert.True(view.TicketPrices[TicketPricing.High] > view.TicketPrices[TicketPricing.Normal]);
+        Assert.Empty(await _db.ReadAsync(s => s.Repo<ClubCommercial, ClubCommercialId>().ListAsync())); // reading creates nothing
+
+        // Too poor to build: nothing changes.
+        await Assert.ThrowsAsync<DomainValidationException>(() => Finances.InvestAsync(club, CommercialProject.ArenaExpansion));
+
+        await _db.WriteAsync(s =>
+        {
+            var home = s.Repo<Club, ClubId>().FindAsync(club).GetAwaiter().GetResult()!;
+            home.UpdateProfile(home.City, 50, 20_000_000, 500_000, home.BoardExpectation);
+        });
+        var cost = await Finances.InvestAsync(club, CommercialProject.ArenaExpansion);
+        Assert.Equal(view.Projects.Single(p => p.Project == CommercialProject.ArenaExpansion).NextCost, cost);
+        Assert.Equal(13_200, (await _db.ReadAsync(s => s.Repo<Arena, ArenaId>().FindAsync(world.Arena.Id)))!.Capacity);
+        Assert.Equal(20_000_000 - cost, (await ClubsAsync()).Single(c => c.Id == club).Balance);
+        Assert.Contains(await LedgerAsync(), t => (t.ClubId, t.Category, t.Amount) == (club, FinanceCategory.Investments, -cost));
+
+        await Finances.SetTicketPricingAsync(club, TicketPricing.VeryHigh);
+        var monthly = await Finances.SignNamingRightsAsync(club);
+        Assert.Equal(CommercialRules.NamingRightsMonthly(50), monthly);
+        Assert.Equal(50 - CommercialRules.NamingRightsReputationCost, (await ClubsAsync()).Single(c => c.Id == club).Reputation);
+        await Assert.ThrowsAsync<DomainValidationException>(() => Finances.SignNamingRightsAsync(club));
+
+        view = (await Finances.GetCommercialAsync(club))!;
+        Assert.Equal(TicketPricing.VeryHigh, view.Pricing);
+        Assert.True(view.NamingRightsActive);
+        Assert.Equal(1, view.Projects.Single(p => p.Project == CommercialProject.ArenaExpansion).Level);
+
+        // The outlook counts the naming rights at every remaining month end and suggests what is still affordable.
+        var report = (await Finances.GetReportAsync(club))!;
+        Assert.True(report.Outlook!.ProjectedIncome >= monthly);
+        Assert.Contains(report.Outlook.Advice, a => a.Contains("commercial department", StringComparison.Ordinal));
     }
 
     [Fact]

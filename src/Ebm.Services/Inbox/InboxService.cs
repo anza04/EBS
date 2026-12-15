@@ -5,6 +5,7 @@ using Ebm.Domain.Medical;
 using Ebm.Domain.Players;
 using Ebm.Services.Chemistry;
 using Ebm.Services.Contracts;
+using Ebm.Services.Finances;
 using Ebm.Services.Management;
 using Ebm.Services.Medical;
 using Ebm.Services.Office;
@@ -20,7 +21,8 @@ internal sealed class InboxService(
     ITransferService transfers,
     IClubManagementService management,
     GameClock clock,
-    IOfficeService? office = null) : IInboxService
+    IOfficeService? office = null,
+    IFinanceService? finances = null) : IInboxService
 {
     /// <summary>Days an injury or a return stays in the inbox.</summary>
     public const int RecentDays = 7;
@@ -64,6 +66,18 @@ internal sealed class InboxService(
                 PlayerName = m.Place.Player.FullName,
                 FaceUrl = m.Place.Player.FaceUrl,
             }));
+        }
+
+        if (finances is not null && await finances.GetReportAsync(clubId, cancellationToken).ConfigureAwait(false) is { Outlook: { Health: FinanceHealth.Warning or FinanceHealth.Critical } outlook } report
+            && (outlook.ProjectedBalance < 0 || (report.Budget is { } budget && outlook.ProjectedBalance < budget.MinimumBalance)))
+        {
+            items.Add(new InboxItem(
+                $"finances:{report.From:yyyy}:{outlook.Health}",
+                InboxKind.FinancialTrouble,
+                outlook.Health == FinanceHealth.Critical ? InboxPriority.High : InboxPriority.Normal,
+                outlook.ProjectedBalance < 0 ? "Heading into debt" : "Finances below the board's target",
+                $"The balance is projected to end the year at {outlook.ProjectedBalance.ToString("N0", CultureInfo.InvariantCulture)}. {outlook.Advice[0]}",
+                [InboxAction.OpenFinances, InboxAction.OpenTransferMarket]));
         }
 
         var window = await transfers.GetRegistrationWindowAsync(clubId, cancellationToken).ConfigureAwait(false);
