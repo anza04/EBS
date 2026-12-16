@@ -39,6 +39,14 @@ public interface ICareerService
     Task<CareerState> StartAsync(ClubId clubId, string managerName, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Starts a career like <see cref="StartAsync(ClubId, string, CancellationToken)"/>, or, with <paramref name="standings"/>,
+    /// part-way through the season: the career starts on the standings date, the leagues in the file carry their
+    /// clubs' records and resume with the rounds still to play on the next day, the other leagues start then
+    /// (docs/SEASON_LIFECYCLE.md §8).
+    /// </summary>
+    Task<CareerState> StartAsync(ClubId clubId, string managerName, StartingStandings? standings, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Processes the current game day (every other fixture of the day is played, competitions advance) and moves the date
     /// on by one day, applying contract and transfer dates. Refused while the user's club has an unplayed fixture today.
     /// </summary>
@@ -66,6 +74,18 @@ public interface ICareerService
 
     /// <summary>Every league season of a club: position, record and outcome. Nothing is ever deleted, so this is the full history.</summary>
     Task<IReadOnlyList<ClubSeasonRecord>> GetClubHistoryAsync(ClubId clubId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>League standings at a date, to start a career from (an imported standings file, docs/SEASON_LIFECYCLE.md §8).</summary>
+public sealed record StartingStandings(DateOnly Date, IReadOnlyList<StartingStanding> Rows);
+
+/// <summary>A club's record at the standings date. Competition and club are matched by name or short name.</summary>
+public sealed record StartingStanding(string Competition, string Club, int Won, int Lost, int PointsFor, int PointsAgainst);
+
+/// <summary>Reads a standings file (docs/SEASON_LIFECYCLE.md §8). Throws <see cref="Domain.Common.DomainValidationException"/> on a bad file.</summary>
+public interface IStandingsFileReader
+{
+    StartingStandings Read(string path);
 }
 
 /// <summary>A club that can be managed, with its league.</summary>

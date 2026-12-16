@@ -254,6 +254,18 @@ namespace Ebm.Persistence.Migrations
                     b.Property<Guid>("CompetitionId")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("OpeningLost")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OpeningPointsAgainst")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OpeningPointsFor")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OpeningWon")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("PrizeMoney")
                         .HasColumnType("INTEGER");
 

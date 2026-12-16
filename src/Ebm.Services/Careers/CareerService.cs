@@ -88,7 +88,10 @@ internal sealed class CareerService(
         ];
     }
 
-    public async Task<CareerState> StartAsync(ClubId clubId, string managerName, CancellationToken cancellationToken = default)
+    public Task<CareerState> StartAsync(ClubId clubId, string managerName, CancellationToken cancellationToken = default) =>
+        StartAsync(clubId, managerName, null, cancellationToken);
+
+    public async Task<CareerState> StartAsync(ClubId clubId, string managerName, StartingStandings? standings, CancellationToken cancellationToken = default)
     {
         Season season;
         using (var scope = scopes.CreateScope())
@@ -109,8 +112,16 @@ internal sealed class CareerService(
         }
 
         await competitions.QualifyAsync(season.Id, cancellationToken).ConfigureAwait(false);
-        await ScheduleLeaguesAsync(season.Id, null, cancellationToken).ConfigureAwait(false);
-        var career = new Career(CareerId.New(), managerName, clubId, season.Id, season.StartDate.AddDays(-PreseasonDays));
+        if (standings is null)
+        {
+            await ScheduleLeaguesAsync(season.Id, null, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await ResumeFromStandingsAsync(season, standings, cancellationToken).ConfigureAwait(false);
+        }
+
+        var career = new Career(CareerId.New(), managerName, clubId, season.Id, standings?.Date ?? season.StartDate.AddDays(-PreseasonDays));
         using (var scope = scopes.CreateScope())
         {
             var s = scope.ServiceProvider;
@@ -598,6 +609,72 @@ internal sealed class CareerService(
     }
 
     /// <summary>Generates the regular season of every league competition of the season that has entries but no schedule.</summary>
+    /// <summary>
+    /// Schedules the season from standings at a date: the leagues in the file resume with their remaining rounds the
+    /// next day, the others start from scratch then at the earliest. Nothing is stored when a name does not match.
+    /// </summary>
+    private async Task ResumeFromStandingsAsync(Season season, StartingStandings standings, CancellationToken cancellationToken)
+    {
+        if (standings.Date < season.StartDate || standings.Date >= season.EndDate)
+        {
+            throw new DomainValidationException($"The standings date {standings.Date:yyyy-MM-dd} is not within season {season.Name} ({season.StartDate:yyyy-MM-dd} to {season.EndDate:yyyy-MM-dd}).");
+        }
+
+        IReadOnlyDictionary<CompetitionId, Competition> leagues;
+        var records = new Dictionary<CompetitionId, Dictionary<ClubId, OpeningRecord>>();
+        using (var scope = scopes.CreateScope())
+        {
+            var s = scope.ServiceProvider;
+            leagues = await LeagueCompetitionsAsync(s, season.Id, cancellationToken).ConfigureAwait(false);
+            var entries = await Repo<CompetitionParticipant, CompetitionParticipantId>(s).ListAsync(p => p.SeasonId == season.Id, cancellationToken).ConfigureAwait(false);
+            var clubs = (await Repo<Club, ClubId>(s).ListAsync(null, cancellationToken).ConfigureAwait(false)).ToDictionary(c => c.Id);
+            static bool Named(string name, string shortName, string text) =>
+                string.Equals(name, text.Trim(), StringComparison.OrdinalIgnoreCase) || string.Equals(shortName, text.Trim(), StringComparison.OrdinalIgnoreCase);
+
+            var problems = new List<string>();
+            foreach (var row in standings.Rows)
+            {
+                if (leagues.Values.FirstOrDefault(c => Named(c.Name, c.ShortName, row.Competition)) is not { } league)
+                {
+                    problems.Add($"'{row.Competition}' is not a league of season {season.Name}.");
+                    continue;
+                }
+
+                var club = entries.Where(p => p.CompetitionId == league.Id && clubs.ContainsKey(p.ClubId))
+                    .Select(p => clubs[p.ClubId])
+                    .FirstOrDefault(c => Named(c.Name, c.ShortName, row.Club));
+                if (club is null)
+                {
+                    problems.Add($"'{row.Club}' does not play in {league.Name}.");
+                }
+                else if (!(records.TryGetValue(league.Id, out var table) ? table : records[league.Id] = []).TryAdd(club.Id, new OpeningRecord(row.Won, row.Lost, row.PointsFor, row.PointsAgainst)))
+                {
+                    problems.Add($"{club.Name} is listed twice in {league.Name}.");
+                }
+            }
+
+            if (problems.Count > 0)
+            {
+                throw new DomainValidationException($"The standings file does not match the database: {string.Join(" ", problems.Take(8))}{(problems.Count > 8 ? $" (and {problems.Count - 8} more)" : string.Empty)}");
+            }
+        }
+
+        var resume = standings.Date.AddDays(1);
+        foreach (var (league, table) in records.OrderBy(r => r.Key.Value))
+        {
+            await competitions.ResumeFromStandingsAsync(league, season.Id, table, resume, cancellationToken).ConfigureAwait(false);
+        }
+
+        await ScheduleLeaguesAsync(
+            season.Id,
+            id =>
+            {
+                var start = season.StartDate.AddDays(leagues[id].ParseRules().RegularSeason.StartOffsetDays);
+                return start > resume ? start : resume;
+            },
+            cancellationToken).ConfigureAwait(false);
+    }
+
     private async Task ScheduleLeaguesAsync(SeasonId seasonId, Func<CompetitionId, DateOnly>? firstRound, CancellationToken cancellationToken)
     {
         IReadOnlyList<Competition> leagues;

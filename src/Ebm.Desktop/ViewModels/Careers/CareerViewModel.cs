@@ -50,6 +50,20 @@ public sealed partial class CareerViewModel : ObservableObject
     [ObservableProperty]
     private string _managerName = "Manager";
 
+    /// <summary>Standings at a date to start from (docs/SEASON_LIFECYCLE.md §8); <c>null</c> = the start of the season.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StandingsSummary))]
+    private StartingStandings? _startingStandings;
+
+    /// <summary>Asks for a standings file and reads it; <c>null</c> when cancelled. Not set: the option is hidden.</summary>
+    public Func<StartingStandings?>? PickStandings { get; init; }
+
+    public bool CanPickStandings => PickStandings is not null;
+
+    public string StandingsSummary => StartingStandings is { } s
+        ? $"Starts on {Format(s.Date)} from the standings of {s.Rows.Select(r => r.Competition.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count()} league(s), {s.Rows.Count} clubs."
+        : "Starts one week before the season.";
+
     [ObservableProperty]
     private IReadOnlyList<CareerCompetition> _competitionsList = [];
 
@@ -233,10 +247,24 @@ public sealed partial class CareerViewModel : ObservableObject
             return "Choose a club first.";
         }
 
-        await _careers.StartAsync(option.Club.Id, ManagerName);
+        await _careers.StartAsync(option.Club.Id, ManagerName, StartingStandings);
         await _reloadAll();
         return $"Career started with {option.Club.Name}.";
     });
+
+    [RelayCommand]
+    private Task ChooseStandingsAsync() => RunAsync(() =>
+    {
+        if (PickStandings?.Invoke() is { } standings)
+        {
+            StartingStandings = standings;
+        }
+
+        return Task.FromResult<string?>(null);
+    });
+
+    [RelayCommand]
+    private void ClearStandings() => StartingStandings = null;
 
     [RelayCommand]
     private Task ContinueAsync() => RunAsync(async () =>

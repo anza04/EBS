@@ -14,6 +14,9 @@ public interface IFilePicker
 
     /// <returns>Community packages (<c>.ebmpack</c>) to add to the mods folder, or <c>null</c> if the user cancelled.</returns>
     IReadOnlyList<string>? PickPackageFiles() => null;
+
+    /// <returns>A standings file (<c>.csv</c>) to start a career from, or <c>null</c> if the user cancelled.</returns>
+    string? PickStandingsFile() => null;
 }
 
 internal sealed class FilePicker : IFilePicker
@@ -52,5 +55,15 @@ internal sealed class FilePicker : IFilePicker
             Multiselect = true,
         };
         return dialog.ShowDialog() == true ? dialog.FileNames : null;
+    }
+
+    public string? PickStandingsFile()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose the standings to start from",
+            Filter = "Standings (*.csv)|*.csv|All files (*.*)|*.*",
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 }

@@ -12,7 +12,8 @@ internal static class CsvParser
     public sealed record Row(int Line, IReadOnlyList<string> Fields);
 
     /// <exception cref="FormatException">A quoted field is not closed or a quote appears inside an unquoted field.</exception>
-    public static IReadOnlyList<Row> Parse(string text)
+    /// <param name="separator">The field separator: <c>,</c>, or <c>;</c> for files saved by a spreadsheet in a comma-decimal locale.</param>
+    public static IReadOnlyList<Row> Parse(string text, char separator = ',')
     {
         ArgumentNullException.ThrowIfNull(text);
         var rows = new List<Row>();
@@ -60,7 +61,7 @@ internal static class CsvParser
                     break;
                 case '"':
                     throw new FormatException($"Line {line}: a quote may only appear inside a quoted field.");
-                case ',':
+                case var _ when c == separator:
                     EndField();
                     break;
                 case '\r':

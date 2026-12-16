@@ -51,12 +51,14 @@ public sealed class CompetitionSeason
     private readonly CompetitionRules _rules;
     private readonly IReadOnlyDictionary<ClubId, string> _countries;
     private readonly List<SeasonGame> _games;
+    private readonly IReadOnlyDictionary<ClubId, OpeningRecord>? _openings;
     private IReadOnlyList<StandingRow>? _firstPhase;
     private IReadOnlyList<GroupTable>? _groups;
     private IReadOnlyList<StandingRow>? _final;
 
     /// <param name="clubs">The entered clubs and their country codes (used by groups formed per country).</param>
-    public CompetitionSeason(CompetitionRules rules, IReadOnlyDictionary<ClubId, string> clubs, IEnumerable<SeasonGame> games)
+    /// <param name="openings">Regular-season records carried in from imported standings (<see cref="OpeningRecord"/>).</param>
+    public CompetitionSeason(CompetitionRules rules, IReadOnlyDictionary<ClubId, string> clubs, IEnumerable<SeasonGame> games, IReadOnlyDictionary<ClubId, OpeningRecord>? openings = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(clubs);
@@ -64,6 +66,7 @@ public sealed class CompetitionSeason
         _rules = rules;
         _countries = clubs;
         _games = [.. games];
+        _openings = openings is { Count: > 0 } ? openings : null;
         Clubs = [.. clubs.Keys.OrderBy(c => c.Value)];
     }
 
@@ -104,11 +107,11 @@ public sealed class CompetitionSeason
 
     /// <summary>The regular-season table.</summary>
     public IReadOnlyList<StandingRow> FirstPhaseTable() =>
-        _firstPhase ??= StandingsCalculator.Calculate(Clubs, Played(FixtureStage.RegularSeason), _rules);
+        _firstPhase ??= StandingsCalculator.Calculate(Clubs, Played(FixtureStage.RegularSeason), _rules, openings: _openings);
 
     /// <summary>The regular-season table counting rounds up to <paramref name="round"/> only (cup qualification).</summary>
     public IReadOnlyList<StandingRow> TableAfterRound(int round) =>
-        StandingsCalculator.Calculate(Clubs, Stage(FixtureStage.RegularSeason).Where(g => g.Round <= round && g.IsPlayed).Select(g => g.Result), _rules);
+        StandingsCalculator.Calculate(Clubs, Stage(FixtureStage.RegularSeason).Where(g => g.Round <= round && g.IsPlayed).Select(g => g.Result), _rules, openings: _openings);
 
     /// <summary>Whether every regular-season game up to <paramref name="round"/> exists and has been played.</summary>
     public bool RoundsPlayed(int round)
@@ -145,7 +148,8 @@ public sealed class CompetitionSeason
                 _ => [],
             };
             tables.Add(new GroupTable(group.Name, StandingsCalculator.Calculate(
-                members, counted.Concat(second.Where(g => set.Contains(g.Home) && set.Contains(g.Away))), _rules, countGamesAgainstOthers: true)));
+                members, counted.Concat(second.Where(g => set.Contains(g.Home) && set.Contains(g.Away))), _rules, countGamesAgainstOthers: true,
+                phase.CarryOver == CarryOver.All ? _openings : null)));
         }
 
         return _groups = tables;

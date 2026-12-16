@@ -30,6 +30,14 @@
           </ComboBox>
           <TextBlock Text="Manager name" Style="{StaticResource Form.Label}" Margin="0,8,0,0" />
           <TextBox Text="{Binding ManagerName, UpdateSourceTrigger=PropertyChanged}" />
+          <StackPanel Visibility="{Binding CanPickStandings, Converter={StaticResource Careers.Visible}}">
+            <TextBlock Text="Start date" Style="{StaticResource Form.Label}" Margin="0,8,0,0" />
+            <TextBlock Text="{Binding StandingsSummary}" Style="{StaticResource Text.Body}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+              <Button Content="Import standings…" Command="{Binding ChooseStandingsCommand}" ToolTip="Start part-way through the season from a standings CSV (date, competition, club, won, lost, pointsFor, pointsAgainst)" />
+              <Button Content="Season start" Command="{Binding ClearStandingsCommand}" Margin="8,0,0,0" />
+            </StackPanel>
+          </StackPanel>
           <Button Content="Start career" Command="{Binding StartCareerCommand}" Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Margin="0,12,0,0" />
         </StackPanel>
 

@@ -59,6 +59,18 @@ public interface ICompetitionService
     /// </summary>
     Task<CompetitionProgress> GenerateScheduleAsync(CompetitionId competitionId, SeasonId seasonId, DateOnly? firstRound = null, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Schedules a league's regular season from standings at a date (docs/SEASON_LIFECYCLE.md): every entered club's
+    /// record so far is carried into the table, the rounds those games stand for are left out and the rest of the
+    /// round robin starts on <paramref name="firstRound"/>. Like <see cref="GenerateScheduleAsync"/>, only before the schedule exists.
+    /// </summary>
+    Task<CompetitionProgress> ResumeFromStandingsAsync(
+        CompetitionId competitionId,
+        SeasonId seasonId,
+        IReadOnlyDictionary<ClubId, OpeningRecord> standings,
+        DateOnly firstRound,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Records the result of a fixture and updates the stored standings of regular-season games.</summary>
     Task RecordResultAsync(FixtureId fixtureId, int homeScore, int awayScore, int overtimes = 0, CancellationToken cancellationToken = default);
 

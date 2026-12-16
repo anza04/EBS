@@ -83,11 +83,43 @@ internal sealed class CompetitionService : ICompetitionService
         using var scope = _scopes.CreateScope();
         var services = scope.ServiceProvider;
         var data = await LoadAsync(services, competitionId, seasonId, cancellationToken).ConfigureAwait(false);
-        var competition = data.Competition;
-        if (competition.Type == CompetitionType.Cup && data.Cup is not null)
+        if (data.Competition.Type == CompetitionType.Cup && data.Cup is not null)
         {
             return await DrawAsync(services, data, required: true, cancellationToken).ConfigureAwait(false);
         }
+
+        return await ScheduleLeagueAsync(services, data, firstRound, null, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<CompetitionProgress> ResumeFromStandingsAsync(
+        CompetitionId competitionId,
+        SeasonId seasonId,
+        IReadOnlyDictionary<ClubId, OpeningRecord> standings,
+        DateOnly firstRound,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(standings);
+        using var scope = _scopes.CreateScope();
+        var services = scope.ServiceProvider;
+        var data = await LoadAsync(services, competitionId, seasonId, cancellationToken).ConfigureAwait(false);
+        return await ScheduleLeagueAsync(services, data, firstRound, standings, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Schedules a league's regular season. With <paramref name="standings"/> (every entered club's record so far) the
+    /// rounds already played are left out: as many as the clubs' usual number of games, so the season resumes with
+    /// the rest of the round robin on <paramref name="firstRound"/>; the records are stored on the clubs' entries.
+    /// </summary>
+    private static async Task<CompetitionProgress> ScheduleLeagueAsync(
+        IServiceProvider services,
+        SeasonData data,
+        DateOnly? firstRound,
+        IReadOnlyDictionary<ClubId, OpeningRecord>? standings,
+        CancellationToken cancellationToken)
+    {
+        var competition = data.Competition;
+        var competitionId = competition.Id;
+        var seasonId = data.SeasonEntity.Id;
 
         if (competition.Type != CompetitionType.League)
         {
@@ -107,7 +139,9 @@ internal sealed class CompetitionService : ICompetitionService
         var start = firstRound ?? data.SeasonEntity.StartDate.AddDays(data.Rules.RegularSeason.StartOffsetDays);
         var days = data.Rules.RegularSeason.DaysBetweenRounds;
         var games = RoundRobinScheduler.Generate(data.Clubs, data.Rules.RegularSeason.Legs);
-        var lastDate = start.AddDays((games.Max(g => g.Round) - 1) * days);
+        var played = standings is null ? 0 : await SetOpeningsAsync(services, data, games, standings, cancellationToken).ConfigureAwait(false);
+        games = [.. games.Where(g => g.Round > played)];
+        var lastDate = start.AddDays((games.Max(g => g.Round) - played - 1) * days);
         if (start < data.SeasonEntity.StartDate || lastDate > data.SeasonEntity.EndDate)
         {
             throw new DomainValidationException(
@@ -117,11 +151,56 @@ internal sealed class CompetitionService : ICompetitionService
         var fixtures = Repo<Fixture, FixtureId>(services);
         foreach (var game in games)
         {
-            fixtures.Add(new Fixture(FixtureId.New(), competitionId, seasonId, game.Round, start.AddDays((game.Round - 1) * days), game.Home, game.Away));
+            fixtures.Add(new Fixture(FixtureId.New(), competitionId, seasonId, game.Round, start.AddDays((game.Round - played - 1) * days), game.Home, game.Away));
         }
 
         await services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return new CompetitionProgress(CompetitionPhase.RegularSeason, games.Count);
+    }
+
+    /// <summary>Checks and stores the imported records; returns how many rounds of <paramref name="games"/> they stand for.</summary>
+    private static async Task<int> SetOpeningsAsync(
+        IServiceProvider services,
+        SeasonData data,
+        IReadOnlyList<ScheduledGame> games,
+        IReadOnlyDictionary<ClubId, OpeningRecord> standings,
+        CancellationToken cancellationToken)
+    {
+        var name = data.Competition.Name;
+        var missing = data.Clubs.Where(c => !standings.ContainsKey(c)).ToList();
+        if (missing.Count > 0 || standings.Keys.Any(c => !data.Clubs.Contains(c)))
+        {
+            throw new DomainValidationException($"The standings of {name} must list every entered club once, and only those ({missing.Count} missing).");
+        }
+
+        var perClub = RoundRobinScheduler.GamesPerClub(data.Clubs.Count, data.Rules.RegularSeason.Legs);
+        if (standings.Values.Any(r => r.Played > perClub))
+        {
+            throw new DomainValidationException($"A club of {name} has played more than the {perClub} regular-season games.");
+        }
+
+        if (standings.Values.Sum(r => r.Won) != standings.Values.Sum(r => r.Lost))
+        {
+            throw new DomainValidationException($"The standings of {name} do not add up: every game won is a game lost by another club.");
+        }
+
+        // The usual number of games played (the most common, the lower on a tie) decides how many rounds are over.
+        var usual = standings.Values.GroupBy(r => r.Played).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key;
+        var rounds = games.Max(g => g.Round);
+        var played = Enumerable.Range(0, rounds + 1).First(k => games.Count(g => g.Round <= k) * 2 >= usual * data.Clubs.Count);
+        if (played >= rounds)
+        {
+            throw new DomainValidationException($"The regular season of {name} is over at that date: a career cannot start in the playoffs.");
+        }
+
+        var entries = await Repo<CompetitionParticipant, CompetitionParticipantId>(services)
+            .ListAsync(p => p.CompetitionId == data.Competition.Id && p.SeasonId == data.SeasonEntity.Id, cancellationToken).ConfigureAwait(false);
+        foreach (var entry in entries)
+        {
+            entry.SetOpening(standings[entry.ClubId]);
+        }
+
+        return played;
     }
 
     public async Task RecordResultAsync(FixtureId fixtureId, int homeScore, int awayScore, int overtimes = 0, CancellationToken cancellationToken = default)
@@ -681,7 +760,8 @@ internal sealed class CompetitionService : ICompetitionService
         var cup = competition.Type == CompetitionType.Cup && rules.Cup is not null
             ? new CupSeason(rules, [.. participants.Where(p => p.Seed is not null).OrderBy(p => p.Seed).Select(p => p.ClubId)], games, drawSeed)
             : null;
-        return new SeasonData(competition, season, rules, new CompetitionSeason(rules, entries, games), fixtures, cup, drawSeed);
+        var openings = participants.Where(p => p.Opening is not null).ToDictionary(p => p.ClubId, p => p.Opening!.Value);
+        return new SeasonData(competition, season, rules, new CompetitionSeason(rules, entries, games, openings), fixtures, cup, drawSeed);
     }
 
     private static Task<TEntity> RequireAsync<TEntity, TId>(IServiceProvider services, TId id, string what, CancellationToken cancellationToken)

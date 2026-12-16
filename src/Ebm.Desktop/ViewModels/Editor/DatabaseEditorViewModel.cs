@@ -98,7 +98,8 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         IInboxService? inbox = null,
         IOfficeService? office = null,
         IAcademyService? academy = null,
-        IGamePlanService? plans = null)
+        IGamePlanService? plans = null,
+        IStandingsFileReader? standingsReader = null)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(importer);
@@ -124,6 +125,7 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         Career = careers is null ? null : new CareerViewModel(careers, competitions, Lookups, ReloadAsync)
         {
             Inbox = inbox,
+            PickStandings = standingsReader is null ? null : () => filePicker.PickStandingsFile() is { } file ? standingsReader.Read(file) : null,
             Navigate = screen => SelectedScreen = (int)screen,
             PlayLive = async (fixture, club) =>
             {

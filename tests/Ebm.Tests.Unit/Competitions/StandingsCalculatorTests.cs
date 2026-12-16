@@ -76,4 +76,18 @@ public sealed class StandingsCalculatorTests
         Assert.Throws<DomainValidationException>(() => StandingsCalculator.Calculate([_a], [new(_a, _b, 80, 70)], Defaults));
         Assert.Throws<DomainValidationException>(() => StandingsCalculator.Calculate([_a, _b], [new(_a, _b, 70, 70)], Defaults));
     }
+
+    [Fact]
+    public void Opening_records_count_in_totals_but_not_in_head_to_head()
+    {
+        // A brings 3-1 in, B 4-0; A then beats B: both 4-1, and A wins the tie on the only meeting played.
+        var openings = new Dictionary<ClubId, OpeningRecord> { [_a] = new(3, 1, 320, 300), [_b] = new(4, 0, 330, 290) };
+
+        var table = StandingsCalculator.Calculate([_a, _b, _c], [new(_a, _b, 80, 70)], Defaults, openings: openings);
+
+        var a = table.Single(r => r.ClubId == _a);
+        Assert.Equal((1, 5, 4, 1, 400, 370, 8), (a.Position, a.Played, a.Won, a.Lost, a.PointsFor, a.PointsAgainst, a.Points));
+        Assert.Equal((2, 4, 1), table.Single(r => r.ClubId == _b) is var b ? (b.Position, b.Won, b.Lost) : default);
+        Assert.Equal(0, table.Single(r => r.ClubId == _c).Played);
+    }
 }

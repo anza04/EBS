@@ -1,4 +1,6 @@
 using Ebm.DataImport.Modding;
+using Ebm.DataImport.Sources;
+using Ebm.Services.Careers;
 using Ebm.Services.Import;
 using Ebm.Services.Modding;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +27,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDatabaseExportService, DatabaseExportService>();
         services.AddSingleton<IDatabaseValidator, DatabaseValidator>();
         services.AddSingleton<IModPackageService, ModPackageService>();
+        services.AddSingleton<IStandingsFileReader, StandingsFileReader>();
         return services;
     }
 }

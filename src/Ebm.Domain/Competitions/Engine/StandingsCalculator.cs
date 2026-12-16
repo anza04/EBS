@@ -7,6 +7,15 @@ namespace Ebm.Domain.Competitions.Engine;
 /// <summary>A played game as the standings see it.</summary>
 public sealed record GameResult(ClubId Home, ClubId Away, int HomeScore, int AwayScore);
 
+/// <summary>
+/// A club's record brought into a table from games played before the game took over (a career started from imported
+/// standings, docs/SEASON_LIFECYCLE.md). It counts in the club's totals; head-to-head tie-breakers only see played games.
+/// </summary>
+public readonly record struct OpeningRecord(int Won, int Lost, int PointsFor, int PointsAgainst)
+{
+    public int Played => Won + Lost;
+}
+
 /// <summary>One ranked row of a table. <see cref="Points"/> are standing points from the competition rules.</summary>
 public sealed record StandingRow(int Position, ClubId ClubId, int Played, int Won, int Lost, int PointsFor, int PointsAgainst, int Points)
 {
@@ -24,13 +33,19 @@ public static class StandingsCalculator
     /// Count results against clubs outside <paramref name="clubs"/> for the listed club (a second-phase group that
     /// keeps its first-phase record); otherwise such a result is an error.
     /// </param>
-    public static IReadOnlyList<StandingRow> Calculate(IEnumerable<ClubId> clubs, IEnumerable<GameResult> results, CompetitionRules rules, bool countGamesAgainstOthers = false)
+    /// <param name="openings">Records carried in before the first game counted (<see cref="OpeningRecord"/>); clubs not in the table are ignored.</param>
+    public static IReadOnlyList<StandingRow> Calculate(
+        IEnumerable<ClubId> clubs,
+        IEnumerable<GameResult> results,
+        CompetitionRules rules,
+        bool countGamesAgainstOthers = false,
+        IReadOnlyDictionary<ClubId, OpeningRecord>? openings = null)
     {
         ArgumentNullException.ThrowIfNull(clubs);
         ArgumentNullException.ThrowIfNull(results);
         ArgumentNullException.ThrowIfNull(rules);
 
-        var tallies = clubs.Distinct().ToDictionary(c => c, c => new Tally(c));
+        var tallies = clubs.Distinct().ToDictionary(c => c, c => new Tally(c, openings?.GetValueOrDefault(c) ?? default));
         var games = results.ToList();
         foreach (var game in games)
         {
@@ -112,17 +127,17 @@ public static class StandingsCalculator
         });
     }
 
-    private sealed class Tally(ClubId club)
+    private sealed class Tally(ClubId club, OpeningRecord opening = default)
     {
         public ClubId Club { get; } = club;
 
-        public int Won { get; private set; }
+        public int Won { get; private set; } = opening.Won;
 
-        public int Lost { get; private set; }
+        public int Lost { get; private set; } = opening.Lost;
 
-        public int PointsFor { get; private set; }
+        public int PointsFor { get; private set; } = opening.PointsFor;
 
-        public int PointsAgainst { get; private set; }
+        public int PointsAgainst { get; private set; } = opening.PointsAgainst;
 
         public int Points { get; set; }
 

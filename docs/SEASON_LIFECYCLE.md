@@ -74,3 +74,36 @@ box scores, all kept per season.
 
 Fitness, morale and injuries do not change (Step 22). Since Step 17 game days also play and advance cups (docs/CUP_FORMATS.md §3). Since Step 18 international competitions qualify their clubs when a career starts and at the start of every next season, and pay their rewards when they end (docs/INTERNATIONAL_COMPETITIONS.md §2). Step 13 added the AI clubs,
 salaries and income to the game day (docs/AI_MANAGEMENT.md §1).
+
+## 8. Starting from imported standings
+
+A new career can start part-way through the first season instead of one week before it: on the *Career* screen,
+*Import standings…* reads a CSV file with the league tables at a date (`ICareerService.StartAsync` with
+`StartingStandings`; the file is read by `IStandingsFileReader` in `Ebm.DataImport`). *Season start* goes back to
+the normal start.
+
+```csv
+date,competition,club,won,lost,pointsFor,pointsAgainst
+2027-01-10,Serie A,Aurora Milano,6,0,540,480
+2027-01-10,Serie A,Leoni Roma,5,1,530,490
+```
+
+* Template: `data/templates/standings.csv` lists every club of the real leagues dataset with a 0-0 record.
+* Columns in any order, names case-insensitive; one row per club; every row has the same date (`yyyy-MM-dd`, or
+  `dd/MM/yyyy`). Fields are separated by commas, or by semicolons as Excel saves CSV in an Italian locale.
+* A league whose clubs are all 0-0 simply starts from scratch on the date, so rows of leagues you do not fill can stay.
+  Competition and club are matched by name or short name against the leagues of the season and their entered clubs.
+* A league in the file must list every entered club once. Its wins and losses must add up (Σ won = Σ lost) and no
+  club may have played more than the regular season's games. The date must lie within the season, and before the
+  end of each listed league's regular season (a career cannot start in the playoffs).
+* Each club's record is stored on its competition entry (`CompetitionParticipant.Opening*`) and added to the club's
+  totals in every regular-season table (`OpeningRecord`, `StandingsCalculator`); a second phase that carries over
+  all games (`carryOver: All`) keeps it too. Head-to-head tie-breakers only count games played in the game.
+* The round robin is generated as usual, then the rounds the imported games stand for are left out: as many as the
+  clubs' usual (most common) number of games played. The remaining rounds keep their numbers and start the day
+  after the date, `daysBetweenRounds` apart. Which pairings were already played is not known, so the remaining
+  pairings are those of the generated schedule; a club with a game in hand ends with one game fewer.
+* Leagues not in the file start from scratch, the day after the date at the earliest.
+* The career starts on the date. Cup rounds dated before it are played on the first game day.
+* Names that do not match store nothing and start nothing.
+

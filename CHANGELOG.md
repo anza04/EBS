@@ -16,6 +16,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the pre-season window to make room for domestic signings.
 
 ### Added
+- Start a career from imported standings (docs/SEASON_LIFECYCLE.md §8): on the *Career* screen, *Import standings…*
+  reads a CSV of league tables at a date (`date,competition,club,won,lost,pointsFor,pointsAgainst`); the career
+  starts on that date, the clubs' records carry into the tables and the leagues resume with the rounds still to
+  play. Migration `OpeningStandings` adds the opening record to competition entries.
 - Finances at a glance (docs/FINANCES.md §4): the *Finances* tab opens on a health verdict (healthy, stable, warning,
   critical), key figures (balance, year-end projection, wage bill against budget, transfer budget left, cash runway),
   advice on what to do, and monthly cash flow with income and expenditure bars. The inbox warns when the year is
