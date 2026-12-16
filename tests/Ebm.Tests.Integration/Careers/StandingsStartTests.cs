@@ -3,8 +3,10 @@ using Ebm.Domain.Clubs;
 using Ebm.Domain.Common;
 using Ebm.Domain.Competitions;
 using Ebm.Domain.Matches;
+using Ebm.Domain.Seasons;
 using Ebm.Services.Careers;
 using Ebm.Services.Competitions;
+using Ebm.Services.Editing;
 using Ebm.Services.Import;
 using Ebm.Tests.Integration.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
@@ -89,5 +91,27 @@ public sealed class StandingsStartTests : IAsyncLifetime
         Assert.Null(await Careers.LoadAsync());
         Assert.Empty(await _db.ReadAsync(s => s.Repo<Fixture, FixtureId>().ListAsync()));
         await Assert.ThrowsAsync<DomainValidationException>(() => Careers.StartAsync(clubs[0].Id, "Test Manager", standings with { Date = new DateOnly(2026, 9, 1) }));
+    }
+
+    [Fact]
+    public async Task Cup_games_dated_before_the_start_are_played_so_nothing_is_left_in_the_past()
+    {
+        var editor = _db.Services.GetRequiredService<IDatabaseEditor>();
+        var cup = (await editor.LoadAsync()).Competitions.Single(c => c.Type == CompetitionType.Cup);
+        await editor.SaveCompetitionAsync(new CompetitionDraft(cup.Id, cup.Name, cup.ShortName, cup.Type, cup.CountryId, null,
+            """{"cup":{"startOffsetDays":30,"rounds":[{"name":"First round"},{"name":"Quarter-finals"},{"name":"Semi-finals"},{"name":"Final"}]}}"""));
+        var season = (await _db.ReadAsync(s => s.Repo<Season, SeasonId>().ListAsync())).Single();
+        var entries = await _db.ReadAsync(s => s.Repo<CompetitionParticipant, CompetitionParticipantId>().ListAsync());
+        await _db.Services.GetRequiredService<ICompetitionService>().RegisterClubsAsync(cup.Id, season.Id, [.. entries.Select(p => p.ClubId).Distinct()]);
+        var (standings, clubs) = await SerieAAsync();
+
+        var state = await Careers.StartAsync(clubs[0].Id, "Test Manager", standings);
+
+        var fixtures = await _db.ReadAsync(s => s.Repo<Fixture, FixtureId>().ListAsync());
+        var played = (await _db.ReadAsync(s => s.Repo<Match, MatchId>().ListAsync())).Select(m => m.FixtureId).ToHashSet();
+        Assert.Contains(fixtures, f => f.CompetitionId == cup.Id && f.Date < Date && played.Contains(f.Id));
+        Assert.DoesNotContain(fixtures, f => f.Date < Date && !played.Contains(f.Id));
+        Assert.False(state.MatchToday);
+        Assert.True(state.NextFixture!.Fixture.Date > Date);
     }
 }

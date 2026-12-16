@@ -144,8 +144,60 @@ internal sealed class CareerService(
         await management.PlanTacticsAsync([clubId], cancellationToken).ConfigureAwait(false);
         await finances.PlanBudgetsAsync(season.Id, null, cancellationToken).ConfigureAwait(false);
         await management.PlanTrainingAsync([clubId], cancellationToken).ConfigureAwait(false);
+        if (standings is not null)
+        {
+            await PlayCupsUpToAsync(season.Id, career.CurrentDate, cancellationToken).ConfigureAwait(false);
+        }
+
         await news.ProcessSeasonStartAsync(season.Id, clubId, career.CurrentDate, cancellationToken).ConfigureAwait(false);
         return await StateAsync(career, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A career started from standings (docs/SEASON_LIFECYCLE.md §8): the cups and international competitions keep
+    /// their calendar, so every game dated before <paramref name="date"/> is played now, as AI games (the user's
+    /// club included), drawing and advancing the cups as results come in. The leagues have no game before that date.
+    /// </summary>
+    private async Task PlayCupsUpToAsync(SeasonId seasonId, DateOnly date, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            IReadOnlyList<Competition> season;
+            using (var scope = scopes.CreateScope())
+            {
+                season = [.. (await SeasonCompetitionsAsync(scope.ServiceProvider, seasonId, cancellationToken).ConfigureAwait(false)).Values];
+            }
+
+            foreach (var competition in season.OrderBy(c => c.Id.Value))
+            {
+                await competitions.AdvanceAsync(competition.Id, seasonId, cancellationToken).ConfigureAwait(false);
+            }
+
+            List<Fixture> due;
+            using (var scope = scopes.CreateScope())
+            {
+                due =
+                [
+                    .. (await UnplayedFixturesAsync(scope.ServiceProvider, seasonId, cancellationToken).ConfigureAwait(false))
+                        .Where(f => f.Date < date)
+                        .OrderBy(f => f.Date).ThenBy(f => f.CompetitionId.Value).ThenBy(f => f.Round).ThenBy(f => f.GameNumber),
+                ];
+            }
+
+            if (due.Count == 0)
+            {
+                return;
+            }
+
+            // One calendar day at a time, so the next round is drawn from this day's results.
+            var day = due[0].Date;
+            var today = due.TakeWhile(f => f.Date == day).ToList();
+            await management.PrepareMatchdayAsync([.. today.SelectMany(f => new[] { f.HomeClubId, f.AwayClubId }).Distinct()], cancellationToken).ConfigureAwait(false);
+            foreach (var fixture in today)
+            {
+                await matches.PlayOrForfeitAsync(fixture.Id, cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 
     public async Task<GameDayReport> AdvanceDayAsync(CancellationToken cancellationToken = default)

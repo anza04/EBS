@@ -104,6 +104,9 @@ date,competition,club,won,lost,pointsFor,pointsAgainst
   after the date, `daysBetweenRounds` apart. Which pairings were already played is not known, so the remaining
   pairings are those of the generated schedule; a club with a game in hand ends with one game fewer.
 * Leagues not in the file start from scratch, the day after the date at the earliest.
-* The career starts on the date. Cup rounds dated before it are played on the first game day.
+* The career starts on the date. Cups and international competitions keep their calendar: when the career starts,
+  every one of their games dated before the date is played as an AI game (the user's club included), day by day,
+  with draws and next rounds made as results come in, so the career opens with nothing left in the past. A cup that
+  qualifies from a league table after a round the imported standings already cover is drawn from that table.
 * Names that do not match store nothing and start nothing.
 

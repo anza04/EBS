@@ -496,8 +496,12 @@ internal sealed class CompetitionService : ICompetitionService
                 return Fail($"{competition.Name} needs the top {qualification.Positions} clubs of {source.Name}, and only those.");
             }
 
-            var lastQualifying = league.Fixtures.Where(f => f.Stage == FixtureStage.RegularSeason && f.Round <= qualification.AfterRound).Max(f => f.Date);
-            start = lastQualifying >= start ? lastQualifying.AddDays(1) : start;
+            // A league resumed from imported standings may have no stored games up to that round.
+            if (league.Fixtures.Where(f => f.Stage == FixtureStage.RegularSeason && f.Round <= qualification.AfterRound).Select(f => (DateOnly?)f.Date).Max() is { } lastQualifying
+                && lastQualifying >= start)
+            {
+                start = lastQualifying.AddDays(1);
+            }
             var countries = Repo<Country, CountryId>(services);
             foreach (var clubId in seeds.Where(c => entries.All(e => e.ClubId != c)))
             {
