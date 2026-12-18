@@ -52,6 +52,48 @@ public sealed class CareerViewModelTests
     }
 
     [Fact]
+    public async Task Career_setup_loads_the_dataset_and_starts_from_a_standings_template()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var data = typeof(CareerViewModelTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "RepositoryDataPath").Value!;
+        var importer = db.Services.GetRequiredService<IDataImportService>();
+        var lookups = new EditorLookups();
+        var date = new DateOnly(2027, 1, 10);
+        CareerViewModel vm = null!;
+        StartingStandings Template(string _)
+        {
+            // Every Serie A2 club at 0-0: the league starts from scratch on the day after the date.
+            return new StartingStandings(date, [.. vm.ClubOptions.Where(o => o.Competition == "Serie A2").Select(o => new StartingStanding("Serie A2", o.Club.Name, 0, 0, 0, 0))]);
+        }
+
+        vm = new CareerViewModel(db.Services.GetRequiredService<ICareerService>(), db.Services.GetRequiredService<ICompetitionService>(), lookups, async () =>
+        {
+            lookups.Refresh(await db.Services.GetRequiredService<IDatabaseEditor>().LoadAsync());
+            await vm.RefreshAsync();
+        })
+        {
+            LoadRealLeagues = () => importer.ImportAsync([Path.Combine(data, "sample", "italy-sample.json"), Path.Combine(data, "sample", "italy-squads.json")], new ImportOptions()),
+            StandingsTemplates = ["standings.csv"],
+            ReadStandings = Template,
+        };
+        await vm.RefreshAsync();
+        Assert.Empty(vm.ClubOptions);
+        Assert.Equal("Use the real leagues 2026-27", vm.RealLeaguesLabel);
+
+        await vm.UseRealLeaguesCommand.ExecuteAsync(null);
+        Assert.False(vm.IsError, vm.Message);
+        Assert.Equal(14, vm.ClubOptions.Count);
+        Assert.Equal(2, vm.StandingsOptions.Count);
+        Assert.Null(vm.StartingStandings);
+
+        vm.SelectedStandings = vm.StandingsOptions[1];
+        vm.SkipStoredRosterMoves = true;
+        await vm.StartCareerCommand.ExecuteAsync(null);
+        Assert.False(vm.IsError, vm.Message);
+        Assert.Equal(date, vm.State!.Today);
+    }
+
+    [Fact]
     public async Task A_career_locks_every_tab_on_its_club_and_competitions()
     {
         await using var db = await TestDatabase.CreateAsync();

@@ -16,6 +16,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the pre-season window to make room for domestic signings.
 
 ### Added
+- Friendlier career setup on the *Career* screen: *Use the real leagues 2026-27* loads the bundled real leagues
+  dataset in one click (replacing a loaded dataset after a confirmation; saved games are kept); *Start from* offers
+  the season start, the bundled standings templates (`data/templates/standings*.csv`) and *Browse…* for your own
+  file; *Skip the roster moves stored in the dataset* drops the signings and departures the dataset holds for the rest
+  of the season (docs/SEASON_LIFECYCLE.md §9).
 - Start a career from imported standings (docs/SEASON_LIFECYCLE.md §8): on the *Career* screen, *Import standings…*
   reads a CSV of league tables at a date (`date,competition,club,won,lost,pointsFor,pointsAgainst`); the career
   starts on that date, the clubs' records carry into the tables and the leagues resume with the rounds still to

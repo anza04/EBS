@@ -16,7 +16,12 @@
 
       <Grid>
         <!-- New career -->
-        <StackPanel Width="360" HorizontalAlignment="Left" Visibility="{Binding NoCareer, Converter={StaticResource Careers.Visible}}">
+        <StackPanel Width="420" HorizontalAlignment="Left" Visibility="{Binding NoCareer, Converter={StaticResource Careers.Visible}}">
+          <StackPanel Visibility="{Binding CanLoadRealLeagues, Converter={StaticResource Careers.Visible}}" Margin="0,0,0,12">
+            <TextBlock Text="Dataset" Style="{StaticResource Form.Label}" />
+            <Button Content="{Binding RealLeaguesLabel}" Command="{Binding UseRealLeaguesCommand}" Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left"
+                    ToolTip="Loads the real 2026-27 clubs, players and contracts of eight European divisions, with their cups and international competitions" />
+          </StackPanel>
           <TextBlock Text="Club" Style="{StaticResource Form.Label}" />
           <ComboBox ItemsSource="{Binding ClubOptions}" SelectedItem="{Binding SelectedClub}">
             <ComboBox.ItemTemplate>
@@ -31,13 +36,17 @@
           <TextBlock Text="Manager name" Style="{StaticResource Form.Label}" Margin="0,8,0,0" />
           <TextBox Text="{Binding ManagerName, UpdateSourceTrigger=PropertyChanged}" />
           <StackPanel Visibility="{Binding CanPickStandings, Converter={StaticResource Careers.Visible}}">
-            <TextBlock Text="Start date" Style="{StaticResource Form.Label}" Margin="0,8,0,0" />
-            <TextBlock Text="{Binding StandingsSummary}" Style="{StaticResource Text.Body}" TextWrapping="Wrap" />
-            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-              <Button Content="Import standings…" Command="{Binding ChooseStandingsCommand}" ToolTip="Start part-way through the season from a standings CSV (date, competition, club, won, lost, pointsFor, pointsAgainst)" />
-              <Button Content="Season start" Command="{Binding ClearStandingsCommand}" Margin="8,0,0,0" />
-            </StackPanel>
+            <TextBlock Text="Start from" Style="{StaticResource Form.Label}" Margin="0,8,0,0" />
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Browse…" Command="{Binding ChooseStandingsCommand}" Margin="8,0,0,0"
+                      Visibility="{Binding CanBrowseStandings, Converter={StaticResource Careers.Visible}}"
+                      ToolTip="Start part-way through the season from your own standings CSV (date, competition, club, won, lost, pointsFor, pointsAgainst)" />
+              <ComboBox ItemsSource="{Binding StandingsOptions}" SelectedItem="{Binding SelectedStandings}" DisplayMemberPath="Label" />
+            </DockPanel>
+            <TextBlock Text="{Binding StandingsSummary}" Style="{StaticResource Text.Body}" TextWrapping="Wrap" Margin="0,4,0,0" />
           </StackPanel>
+          <CheckBox Content="Skip the roster moves stored in the dataset" IsChecked="{Binding SkipStoredRosterMoves}" Margin="0,12,0,0"
+                    ToolTip="The signings and departures the dataset already holds for the rest of the season do not happen: squads stay as they are on your first day and change only through the game" />
           <Button Content="Start career" Command="{Binding StartCareerCommand}" Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Margin="0,12,0,0" />
         </StackPanel>
 

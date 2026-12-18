@@ -126,6 +126,20 @@ public sealed partial class DatabaseEditorViewModel : ObservableObject
         {
             Inbox = inbox,
             PickStandings = standingsReader is null ? null : () => filePicker.PickStandingsFile() is { } file ? standingsReader.Read(file) : null,
+            ReadStandings = standingsReader is null ? null : standingsReader.Read,
+            StandingsTemplates = GameData.StandingsTemplates(),
+            LoadRealLeagues = GameData.RealLeaguesFiles() is { Count: > 0 } realLeagues
+                ? async () =>
+                {
+                    if (saves is not null)
+                    {
+                        await saves.NewGameAsync();
+                    }
+
+                    return await importer.ImportAsync(realLeagues, new ImportOptions(AllOrNothing: true));
+                }
+                : null,
+            Confirm = filePicker.Confirm,
             Navigate = screen => SelectedScreen = (int)screen,
             PlayLive = async (fixture, club) =>
             {

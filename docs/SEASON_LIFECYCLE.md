@@ -78,9 +78,9 @@ salaries and income to the game day (docs/AI_MANAGEMENT.md §1).
 ## 8. Starting from imported standings
 
 A new career can start part-way through the first season instead of one week before it: on the *Career* screen,
-*Import standings…* reads a CSV file with the league tables at a date (`ICareerService.StartAsync` with
-`StartingStandings`; the file is read by `IStandingsFileReader` in `Ebm.DataImport`). *Season start* goes back to
-the normal start.
+*Start from* offers the bundled templates (`data/templates/standings*.csv`) and *Browse…* reads your own CSV file
+with the league tables at a date (`ICareerService.StartAsync` with `StartingStandings`; the file is read by
+`IStandingsFileReader` in `Ebm.DataImport`). *Season start* is the normal start.
 
 ```csv
 date,competition,club,won,lost,pointsFor,pointsAgainst
@@ -110,3 +110,16 @@ date,competition,club,won,lost,pointsFor,pointsAgainst
   qualifies from a league table after a round the imported standings already cover is drawn from that table.
 * Names that do not match store nothing and start nothing.
 
+## 9. Skipping the roster moves stored in the dataset
+
+A dataset can hold moves dated after the career's first day: the real leagues record in-season signings (a contract
+starting in November) and departures (a contract ending then). They happen on their dates like any contract. With
+*Skip the roster moves stored in the dataset* on the *Career* screen (`StartAsync(..., skipStoredRosterMoves: true)`),
+squads stay as they are on the first day and change only through the game:
+
+* player contracts and club spells starting after the first day and within the season are removed;
+* player contracts running on the first day and ending before the season's end (not terminated) run until it instead;
+* moves after the season (renewals, next year's signings) are kept.
+
+A player the dataset lists at a club only through a past spell, with no contract, is a free agent from the first day
+either way.

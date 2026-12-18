@@ -2,7 +2,9 @@ using System.Reflection;
 using Ebm.Domain.Clubs;
 using Ebm.Domain.Common;
 using Ebm.Domain.Competitions;
+using Ebm.Domain.Contracts;
 using Ebm.Domain.Matches;
+using Ebm.Domain.Players;
 using Ebm.Domain.Seasons;
 using Ebm.Services.Careers;
 using Ebm.Services.Competitions;
@@ -113,5 +115,55 @@ public sealed class StandingsStartTests : IAsyncLifetime
         Assert.DoesNotContain(fixtures, f => f.Date < Date && !played.Contains(f.Id));
         Assert.False(state.MatchToday);
         Assert.True(state.NextFixture!.Fixture.Date > Date);
+    }
+
+    [Fact]
+    public async Task The_next_season_starts_as_the_rules_say_not_on_the_day_the_career_started()
+    {
+        var (standings, clubs) = await SerieAAsync();
+        await Careers.StartAsync(clubs[0].Id, "Test Manager", standings);
+        while (true)
+        {
+            var report = await Careers.ContinueAsync();
+            if (report.StoppedBecause == CalendarStop.SeasonComplete || (await Careers.LoadAsync())!.SeasonComplete)
+            {
+                break;
+            }
+
+            await Careers.PlayUserMatchAsync();
+        }
+
+        var next = await Careers.StartNextSeasonAsync();
+
+        var fixtures = await _db.ReadAsync(s => s.Repo<Fixture, FixtureId>().ListAsync(f => f.SeasonId == next.Season.Id));
+        Assert.Equal(next.Season.StartDate, fixtures.Min(f => f.Date));
+        var entries = await _db.ReadAsync(s => s.Repo<CompetitionParticipant, CompetitionParticipantId>().ListAsync(p => p.SeasonId == next.Season.Id));
+        Assert.All(entries, e => Assert.Null(e.Opening)); // the imported records were for the first season only
+        foreach (var league in next.Competitions)
+        {
+            Assert.All(await _db.Services.GetRequiredService<ICompetitionService>().GetStandingsAsync(league.Competition.Id, next.Season.Id), r => Assert.Equal(0, r.Played));
+        }
+    }
+
+    [Fact]
+    public async Task Skipping_stored_roster_moves_drops_later_signings_and_keeps_departing_players_until_the_season_ends()
+    {
+        var (_, clubs) = await SerieAAsync();
+        var season = (await _db.ReadAsync(s => s.Repo<Season, SeasonId>().ListAsync())).MinBy(x => x.StartDate)!;
+        var signed = (await _db.ReadAsync(s => s.Repo<Contract, ContractId>().ListAsync(c => c.PlayerId != null))).Select(c => c.PlayerId!.Value).ToHashSet();
+        var free = (await _db.ReadAsync(s => s.Repo<Player, PlayerId>().ListAsync())).Where(p => !signed.Contains(p.Id)).Take(2).ToList();
+        Assert.Equal(2, free.Count);
+        var signing = Contract.ForPlayer(ContractId.New(), clubs[1].Id, free[0].Id, season.StartDate.AddDays(30), season.EndDate, 50_000);
+        var leaving = Contract.ForPlayer(ContractId.New(), clubs[2].Id, free[1].Id, season.StartDate.AddDays(-60), season.StartDate.AddDays(30), 50_000);
+        await _db.WriteAsync(s =>
+        {
+            s.Repo<Contract, ContractId>().Add(signing);
+            s.Repo<Contract, ContractId>().Add(leaving);
+        });
+
+        await Careers.StartAsync(clubs[0].Id, "Test Manager", null, skipStoredRosterMoves: true);
+
+        var left = await _db.ReadAsync(s => s.Repo<Contract, ContractId>().ListAsync(c => c.Id == signing.Id || c.Id == leaving.Id));
+        Assert.Equal((leaving.Id, season.EndDate), (Assert.Single(left).Id, left[0].EndDate));
     }
 }

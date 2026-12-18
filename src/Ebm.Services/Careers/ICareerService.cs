@@ -47,6 +47,14 @@ public interface ICareerService
     Task<CareerState> StartAsync(ClubId clubId, string managerName, StartingStandings? standings, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Starts a career like <see cref="StartAsync(ClubId, string, StartingStandings?, CancellationToken)"/>. With
+    /// <paramref name="skipStoredRosterMoves"/>, the roster moves the dataset already holds for the rest of the season
+    /// do not happen (docs/SEASON_LIFECYCLE.md §9): player contracts and club spells starting after the career's
+    /// first day are removed, and player contracts ending before the season's end run until it instead.
+    /// </summary>
+    Task<CareerState> StartAsync(ClubId clubId, string managerName, StartingStandings? standings, bool skipStoredRosterMoves, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Processes the current game day (every other fixture of the day is played, competitions advance) and moves the date
     /// on by one day, applying contract and transfer dates. Refused while the user's club has an unplayed fixture today.
     /// </summary>

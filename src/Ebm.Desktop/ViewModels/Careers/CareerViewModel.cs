@@ -12,6 +12,7 @@ using Ebm.Domain.Players;
 using Ebm.Services.Careers;
 using Ebm.Services.Competitions;
 using Ebm.Services.Data;
+using Ebm.Services.Import;
 
 namespace Ebm.Desktop.ViewModels.Careers;
 
@@ -21,6 +22,20 @@ public sealed record StandingLine(int Position, string Club, int Played, int Won
     public string Difference => (PointsFor - PointsAgainst).ToString("+0;-0;0", CultureInfo.InvariantCulture);
 
     public string Name => IsUser ? $"► {Club}" : Club;
+}
+
+/// <summary>A way to start a career: the season start, or standings at a date (a bundled template or a file the user chose).</summary>
+public sealed record StandingsOption(string Label, StartingStandings? Standings, string? Path)
+{
+    public static StandingsOption SeasonStart { get; } = new("Season start (one week before the first game)", null, null);
+
+    public static StandingsOption From(string? path, StartingStandings standings) => new(
+        $"Standings of {standings.Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)} · {standings.Rows.Select(r => r.Competition.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count()} league(s)"
+            + (path is null ? " (your file)" : string.Empty),
+        standings,
+        path);
+
+    public override string ToString() => Label;
 }
 
 /// <summary>A line of the calendar news (results and events of the days just processed).</summary>
@@ -42,6 +57,7 @@ public sealed partial class CareerViewModel : ObservableObject
     private CareerState? _state;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RealLeaguesLabel))]
     private IReadOnlyList<CareerClubOption> _clubOptions = [];
 
     [ObservableProperty]
@@ -55,10 +71,39 @@ public sealed partial class CareerViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(StandingsSummary))]
     private StartingStandings? _startingStandings;
 
+    /// <summary>The ways to start: the season start, then the bundled standings templates and a file the user chose.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<StandingsOption> _standingsOptions = [StandingsOption.SeasonStart];
+
+    [ObservableProperty]
+    private StandingsOption? _selectedStandings = StandingsOption.SeasonStart;
+
+    /// <summary>The roster moves the dataset holds for the rest of the season do not happen (docs/SEASON_LIFECYCLE.md §9).</summary>
+    [ObservableProperty]
+    private bool _skipStoredRosterMoves;
+
     /// <summary>Asks for a standings file and reads it; <c>null</c> when cancelled. Not set: the option is hidden.</summary>
     public Func<StartingStandings?>? PickStandings { get; init; }
 
-    public bool CanPickStandings => PickStandings is not null;
+    /// <summary>Standings files shipped with the game (<c>data/templates/standings*.csv</c>), offered as starts.</summary>
+    public IReadOnlyList<string> StandingsTemplates { get; init; } = [];
+
+    /// <summary>Reads a standings file; needed for <see cref="StandingsTemplates"/>.</summary>
+    public Func<string, StartingStandings>? ReadStandings { get; init; }
+
+    public bool CanPickStandings => PickStandings is not null || (ReadStandings is not null && StandingsTemplates.Count > 0);
+
+    public bool CanBrowseStandings => PickStandings is not null;
+
+    /// <summary>Replaces the game database with the bundled real leagues dataset. Not set: the option is hidden.</summary>
+    public Func<Task<ImportReport>>? LoadRealLeagues { get; init; }
+
+    /// <summary>Asks the user to confirm; not set = confirmed.</summary>
+    public Func<string, bool>? Confirm { get; init; }
+
+    public bool CanLoadRealLeagues => LoadRealLeagues is not null;
+
+    public string RealLeaguesLabel => ClubOptions.Count == 0 ? "Use the real leagues 2026-27" : "Replace with the real leagues 2026-27";
 
     public string StandingsSummary => StartingStandings is { } s
         ? $"Starts on {Format(s.Date)} from the standings of {s.Rows.Select(r => r.Competition.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count()} league(s), {s.Rows.Count} clubs."
@@ -136,7 +181,10 @@ public sealed partial class CareerViewModel : ObservableObject
             var keep = SelectedClub?.Club.Id;
             ClubOptions = await _careers.GetClubOptionsAsync();
             SelectedClub = ClubOptions.FirstOrDefault(o => o.Club.Id == keep) ?? ClubOptions.FirstOrDefault();
-            Summary = ClubOptions.Count == 0 ? "Import a dataset with a season and league entries to start a career." : "Choose a club to manage.";
+            Summary = ClubOptions.Count == 0
+                ? CanLoadRealLeagues ? "Load the real leagues to start a career, or import your own dataset (Import tab)." : "Import a dataset with a season and league entries to start a career."
+                : "Choose a club to manage.";
+            LoadStandingsTemplates();
             NextMatch = string.Empty;
             CompetitionsList = [];
             Standings = [];
@@ -247,24 +295,75 @@ public sealed partial class CareerViewModel : ObservableObject
             return "Choose a club first.";
         }
 
-        await _careers.StartAsync(option.Club.Id, ManagerName, StartingStandings);
+        await _careers.StartAsync(option.Club.Id, ManagerName, StartingStandings, SkipStoredRosterMoves);
         await _reloadAll();
         return $"Career started with {option.Club.Name}.";
     });
+
+    partial void OnSelectedStandingsChanged(StandingsOption? value) => StartingStandings = value?.Standings;
+
+    /// <summary>Offers the bundled templates that read (a bad one is left out), keeping a file the user chose.</summary>
+    private void LoadStandingsTemplates()
+    {
+        if (ReadStandings is null)
+        {
+            return;
+        }
+
+        var options = new List<StandingsOption> { StandingsOption.SeasonStart };
+        foreach (var path in StandingsTemplates)
+        {
+            try
+            {
+                options.Add(StandingsOption.From(path, ReadStandings(path)));
+            }
+            catch (DomainException)
+            {
+            }
+        }
+
+        var keep = SelectedStandings;
+        if (keep is { Standings: not null } && options.All(o => o.Path != keep.Path))
+        {
+            options.Add(keep);
+        }
+
+        StandingsOptions = options;
+        SelectedStandings = options.FirstOrDefault(o => o.Path == keep?.Path) ?? StandingsOption.SeasonStart;
+    }
 
     [RelayCommand]
     private Task ChooseStandingsAsync() => RunAsync(() =>
     {
         if (PickStandings?.Invoke() is { } standings)
         {
-            StartingStandings = standings;
+            var option = StandingsOption.From(null, standings);
+            StandingsOptions = [.. StandingsOptions.Where(o => o.Path is not null || o.Standings is null), option];
+            SelectedStandings = option;
         }
 
         return Task.FromResult<string?>(null);
     });
 
     [RelayCommand]
-    private void ClearStandings() => StartingStandings = null;
+    private Task UseRealLeaguesAsync() => RunAsync(async () =>
+    {
+        if (LoadRealLeagues is null)
+        {
+            return null;
+        }
+
+        if (ClubOptions.Count > 0 && Confirm?.Invoke("The real leagues 2026-27 replace the dataset loaded now (saved games are kept). Continue?") == false)
+        {
+            return null;
+        }
+
+        var report = await LoadRealLeagues();
+        await _reloadAll();
+        return report.Committed
+            ? "The real leagues 2026-27 are loaded: choose your club and how to start."
+            : throw new DomainValidationException($"The real leagues could not be loaded: {report.Summary}");
+    });
 
     [RelayCommand]
     private Task ContinueAsync() => RunAsync(async () =>

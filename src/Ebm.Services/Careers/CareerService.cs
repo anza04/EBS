@@ -3,9 +3,11 @@ using Ebm.Domain.Clubs;
 using Ebm.Domain.Common;
 using Ebm.Domain.Competitions;
 using Ebm.Domain.Competitions.Engine;
+using Ebm.Domain.Contracts;
 using Ebm.Domain.Finances;
 using Ebm.Domain.Management;
 using Ebm.Domain.Matches;
+using Ebm.Domain.Players;
 using Ebm.Domain.Seasons;
 using Ebm.Services.Chemistry;
 using Ebm.Services.Clubs;
@@ -91,7 +93,10 @@ internal sealed class CareerService(
     public Task<CareerState> StartAsync(ClubId clubId, string managerName, CancellationToken cancellationToken = default) =>
         StartAsync(clubId, managerName, null, cancellationToken);
 
-    public async Task<CareerState> StartAsync(ClubId clubId, string managerName, StartingStandings? standings, CancellationToken cancellationToken = default)
+    public Task<CareerState> StartAsync(ClubId clubId, string managerName, StartingStandings? standings, CancellationToken cancellationToken = default) =>
+        StartAsync(clubId, managerName, standings, false, cancellationToken);
+
+    public async Task<CareerState> StartAsync(ClubId clubId, string managerName, StartingStandings? standings, bool skipStoredRosterMoves, CancellationToken cancellationToken = default)
     {
         Season season;
         using (var scope = scopes.CreateScope())
@@ -111,6 +116,12 @@ internal sealed class CareerService(
             throw new DomainValidationException($"The club does not play in a league of season {season.Name}.");
         }
 
+        var startDate = standings?.Date ?? season.StartDate.AddDays(-PreseasonDays);
+        if (skipStoredRosterMoves)
+        {
+            await SkipStoredRosterMovesAsync(season, startDate, cancellationToken).ConfigureAwait(false);
+        }
+
         await competitions.QualifyAsync(season.Id, cancellationToken).ConfigureAwait(false);
         if (standings is null)
         {
@@ -121,7 +132,7 @@ internal sealed class CareerService(
             await ResumeFromStandingsAsync(season, standings, cancellationToken).ConfigureAwait(false);
         }
 
-        var career = new Career(CareerId.New(), managerName, clubId, season.Id, standings?.Date ?? season.StartDate.AddDays(-PreseasonDays));
+        var career = new Career(CareerId.New(), managerName, clubId, season.Id, startDate);
         using (var scope = scopes.CreateScope())
         {
             var s = scope.ServiceProvider;
@@ -151,6 +162,37 @@ internal sealed class CareerService(
 
         await news.ProcessSeasonStartAsync(season.Id, clubId, career.CurrentDate, cancellationToken).ConfigureAwait(false);
         return await StateAsync(career, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Drops the roster moves the dataset holds for the rest of <paramref name="season"/> after <paramref name="startDate"/>
+    /// (docs/SEASON_LIFECYCLE.md §9): later player contracts and club spells are removed, player contracts ending
+    /// within the season are extended to its end. Moves after the season (renewals, next year's signings) are kept.
+    /// </summary>
+    private async Task SkipStoredRosterMovesAsync(Season season, DateOnly startDate, CancellationToken cancellationToken)
+    {
+        using var scope = scopes.CreateScope();
+        var s = scope.ServiceProvider;
+        var contracts = Repo<Contract, ContractId>(s);
+        foreach (var contract in await contracts.ListAsync(c => c.PlayerId != null && c.EndDate > startDate && c.StartDate <= season.EndDate, cancellationToken).ConfigureAwait(false))
+        {
+            if (contract.StartDate > startDate)
+            {
+                contracts.Remove(contract);
+            }
+            else if (contract.EndDate < season.EndDate && contract.TerminationDate is null && season.EndDate <= contract.StartDate.AddYears(Contract.MaxLengthYears))
+            {
+                contract.UpdateTerms(contract.StartDate, season.EndDate, contract.AnnualSalary);
+            }
+        }
+
+        var spells = Repo<PlayerClubHistoryEntry, PlayerClubHistoryEntryId>(s);
+        foreach (var spell in await spells.ListAsync(h => h.StartDate > startDate && h.StartDate <= season.EndDate, cancellationToken).ConfigureAwait(false))
+        {
+            spells.Remove(spell);
+        }
+
+        await s.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -491,7 +533,11 @@ internal sealed class CareerService(
                 }
             }
 
-            var fixtures = await Repo<Fixture, FixtureId>(s).ListAsync(f => f.SeasonId == current.Id && f.Stage == FixtureStage.RegularSeason, cancellationToken).ConfigureAwait(false);
+            // Each league keeps the day of the season it started on, unless the career started part-way through the season
+            // (imported standings, docs/SEASON_LIFECYCLE.md §8): then the next season starts as its rules say.
+            IReadOnlyList<Fixture> fixtures = career.StartDate > current.StartDate
+                ? []
+                : await Repo<Fixture, FixtureId>(s).ListAsync(f => f.SeasonId == current.Id && f.Stage == FixtureStage.RegularSeason, cancellationToken).ConfigureAwait(false);
             foreach (var group in fixtures.GroupBy(f => f.CompetitionId))
             {
                 firstRoundOffsets[group.Key] = group.Min(f => f.Date).DayNumber - current.StartDate.DayNumber;

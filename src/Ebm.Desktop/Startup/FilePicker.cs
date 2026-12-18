@@ -17,6 +17,9 @@ public interface IFilePicker
 
     /// <returns>A standings file (<c>.csv</c>) to start a career from, or <c>null</c> if the user cancelled.</returns>
     string? PickStandingsFile() => null;
+
+    /// <returns>Whether the user agrees to <paramref name="question"/>.</returns>
+    bool Confirm(string question) => true;
 }
 
 internal sealed class FilePicker : IFilePicker
@@ -66,4 +69,7 @@ internal sealed class FilePicker : IFilePicker
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
+
+    public bool Confirm(string question) =>
+        System.Windows.MessageBox.Show(question, "European Basketball Manager", System.Windows.MessageBoxButton.OKCancel, System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.OK;
 }
