@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-18
+
 ### Fixed
 - AI clubs ignored the nationality limits of their competitions from the second season on, fielding up to 9
   foreigners: emergency signings took the best free agents of any country, and free-agent signings never checked

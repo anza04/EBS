@@ -1,4 +1,4 @@
-# Release and installation (1.0.0)
+# Release and installation (1.1.0)
 
 ## 1. Building the Windows release
 
@@ -25,8 +25,9 @@ The script:
 
 ## 3. First career
 
-1. *Import* tab: import `data\sample\italy-sample.json`, then `data\sample\italy-squads.json`.
-2. *Career* tab: choose a club, enter a name, *Start career*.
+1. *Career* tab: *Use the real leagues 2026-27* (or import your own dataset in the *Import* tab).
+2. Choose a club, enter a name, choose where to start (*Season start*, a bundled standings template or your own file
+   with *Browse…*), optionally *Skip the roster moves stored in the dataset*, then *Start career*.
 3. Manage the club in *Squad*, *Tactics*, *Club contracts* and *Transfer market*.
 4. *Continue* until match day; play the match live in *Matches* (or *Play match* for an instant result), then
    *Continue* again. *Assistant manages (holiday)* lets the assistant run the club and play its matches.
